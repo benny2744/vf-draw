@@ -240,6 +240,17 @@ A non-admin element delta that an admin refuses is not left in place. If the adm
 copy (a new stroke on a locked layer), the admin tombstones it and sends that deletion, so the
 author and every other peer drop the stroke.
 
+The same no-ghost rule covers a plain version conflict: when an admin client receives an
+incremental element-delta from a non-admin that strictly loses LWW against its newer local copy
+(not an identical echo, not a snapshot bulk merge), it re-publishes its own frame at a version
+past both. Without it the mover keeps a ghost edit nobody else will ever see, and nothing
+republishes the authoritative state. Admin senders never trigger the correction, so two admins
+cannot ping-pong it.
+
+For drawing tools, the pen and highlighter are sticky: committing a stroke keeps the tool armed
+(only shapes and text hand control back to the select tool). A classroom writes many strokes in a
+row; disarming after each one turns writing into one stroke per tap.
+
 ## See also
 
 - `docs/system-architecture.md` — "Room roles: why the permission lives in the relay"
