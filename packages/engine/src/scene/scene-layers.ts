@@ -294,6 +294,10 @@ export class SceneLayersStore {
    * a layer unlocked by having bumped their own layer version. Names, order, visibility, the
    * ordinary lock, and the LWW version/nonce stay as they are — adopting those from a losing
    * manifest would let the loser become the next winner. Returns whether any layer changed.
+   *
+   * This is meant for a NON-ADMIN receiver reconciling an admin's policy; the version gate that
+   * stops a re-joining admin from re-hiding a revealed layer lives at the caller, keyed on the
+   * receiver's role (`inbound-message-handler.ts`).
    */
   applyAdminLayerPolicy(manifest: LayersManifest): boolean {
     const remoteById = new Map(manifest.layers.map((layer) => [layer.id, layer]));

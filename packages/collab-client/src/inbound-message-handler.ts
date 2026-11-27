@@ -200,8 +200,12 @@ async function applySnapshotPayload(payload: unknown, deps: InboundMessageDeps, 
       if (isPlausibleLayersManifest(entry.layers) && isLayerManifestAllowed(target, entry.layers, senderRole)) {
         const adopted = deps.pages.applyRemoteLayersManifest(entry.id, entry.layers);
         // A student who edited their own layer list can outrank the teacher's manifest version.
-        // The lock and audience still apply: those two fields are admin policy, not document LWW.
-        if (!adopted && senderRole === "admin") target.applyAdminLayerPolicy(entry.layers);
+        // The lock and audience still apply: those two fields are admin policy, not document LWW —
+        // for a NON-ADMIN receiver. When the RECEIVER is also an admin, a manifest that lost LWW is
+        // by definition stale (the winner's adoption covers fresh policy), and re-applying its
+        // audience would re-hide a layer this admin just revealed — the regression that re-forked
+        // live/tombstone frames across the room. Admin↔admin layer state is pure LWW.
+        if (!adopted && senderRole === "admin" && !deps.isAdmin) target.applyAdminLayerPolicy(entry.layers);
       }
       if (deps.isAdmin && senderRole === "admin" && Array.isArray(entry.heldElementIds)) {
         for (const heldId of entry.heldElementIds) {

@@ -130,6 +130,8 @@ export class CollabSession {
   private readonly knownLayerVersions = new Map<string, number>();
   private readonly knownPublicSynced = new Set<string>();
   private readonly pendingHideTombstones = new Set<string>();
+  /** Last tombstone version sent per syncKey — see `OutboundSyncDeps.tombstoneVersions`. Cleared per key when the element is revealed. */
+  private readonly tombstoneVersions = new Map<string, number>();
   private disposeIdleTicking: (() => void) | null = null;
   private snapshotTimer: ReturnType<typeof setInterval> | null = null;
   private followedPeerId: string | null = null;
@@ -239,6 +241,7 @@ export class CollabSession {
     this.knownLayerVersions.clear();
     this.knownPublicSynced.clear();
     this.pendingHideTombstones.clear();
+    this.tombstoneVersions.clear();
     this.disposeIdleTicking?.();
     this.disposeIdleTicking = null;
     if (this.outboundTimer !== null) clearTimeout(this.outboundTimer);
@@ -535,7 +538,16 @@ export class CollabSession {
                   this.pendingHideTombstones.add(syncKey);
                 }
               } else if (newlyRevealed.has(layerId)) {
-                scene.updateElement(element.id, {});
+                // The reveal must strictly exceed the highest tombstone this element ever received —
+                // students hold TOMB@max+1 frames, and an equal-version bump would tie-break on nonce.
+                const revealKey = pageId === undefined ? element.id : `${pageId}/${element.id}`;
+                const lastTomb = this.tombstoneVersions.get(revealKey);
+                this.tombstoneVersions.delete(revealKey);
+                if (lastTomb !== undefined && lastTomb >= element.version) {
+                  scene.applyRemoteElement({ ...element, version: lastTomb + 1, versionNonce: randomVersionNonce(), updated: Date.now() });
+                } else {
+                  scene.updateElement(element.id, {});
+                }
               }
             }
           });
@@ -587,6 +599,7 @@ export class CollabSession {
                   isAdmin,
                   knownPublicSynced: this.knownPublicSynced,
                   pendingHideTombstones: this.pendingHideTombstones,
+                  tombstoneVersions: this.tombstoneVersions,
                   roomKey: live.roomKey,
                   send,
                 },
@@ -613,6 +626,7 @@ export class CollabSession {
             isAdmin,
             knownPublicSynced: this.knownPublicSynced,
             pendingHideTombstones: this.pendingHideTombstones,
+                  tombstoneVersions: this.tombstoneVersions,
             roomKey: live.roomKey,
             send,
           },

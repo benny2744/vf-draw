@@ -234,7 +234,15 @@ reorder — and not only on the 30 s timer.
 
 Last-writer-wins still decides which manifest replaces the list. Two fields are admin policy and
 are applied even when the manifest loses: `adminLocked` and `audience`, copied onto layers with
-the same id. A non-admin cannot drop a lock by bumping their own layer version.
+the same id — but only onto a NON-admin receiver. A non-admin cannot drop a lock by bumping their
+own layer version. Admin-to-admin, a manifest that lost LWW is stale by definition and its policy
+fields are NOT applied: otherwise a re-joining admin served a cached snapshot would re-hide a layer
+the active admin has just revealed. Admin↔admin layer state is pure LWW.
+
+A hidden element's tombstone never shares its version+nonce with the admin-side live frame. Each
+tombstone takes `max(live version, previous tombstone) + 1` with a fresh nonce, and the reveal bump
+is forced past the highest tombstone sent, so hide and reveal are strictly ordered and can never
+resolve by arrival order on receivers.
 
 A non-admin element delta that an admin refuses is not left in place. If the admin has no local
 copy (a new stroke on a locked layer), the admin tombstones it and sends that deletion, so the

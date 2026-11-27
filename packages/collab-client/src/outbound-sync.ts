@@ -8,7 +8,7 @@
 import { encryptEnvelope } from "./message-codec";
 import type { CollabPagesAdapter } from "./pages-adapter";
 import type { PresencePayload } from "./presence-state";
-import { DEFAULT_LAYER_NAME } from "@benny2744/engine";
+import { DEFAULT_LAYER_NAME, randomVersionNonce } from "@benny2744/engine";
 import type { Scene } from "@benny2744/engine";
 
 export interface OutboundSyncDeps {
@@ -21,6 +21,14 @@ export interface OutboundSyncDeps {
   knownPublicSynced?: Set<string>;
   /** Elements queued for non-admin tombstones when a layer is switched to admins-only. */
   pendingHideTombstones?: Set<string>;
+  /**
+   * Last tombstone version sent per syncKey (owned by `CollabSession`). A hidden element's
+   * tombstone MUST NOT share the version+nonce of its admin-side live frame: receivers would
+   * tie-break by nonce, making hide-vs-reveal an arrival race. Each tombstone therefore takes a
+   * strictly greater version (`max(live, previous tombstone) + 1`) with a fresh nonce, and the
+   * map lets the reveal bump clear every tombstone it ever emitted.
+   */
+  tombstoneVersions?: Map<string, number>;
   /** Which page `scene` is, in a multi-page session — tagged onto every delta so receivers route it; absent in single-scene sessions (the wire shape stays exactly what pre-pages peers expect). Also namespaces the `syncedVersions` keys, since the same map spans every page. */
   pageId?: string;
   /**
@@ -67,7 +75,11 @@ export async function flushElementDeltas(deps: OutboundSyncDeps, syncedVersions:
       const pendingTombstone = deps.pendingHideTombstones?.delete(syncKey) ?? false;
       const wasPublic = deps.knownPublicSynced?.delete(syncKey) ?? false;
       if (isAdminLayer && (pendingTombstone || wasPublic)) {
-        const tombstone = { ...current, isDeleted: true };
+        // Strictly-greater, nonce-fresh version: sharing the live frame's version+nonce would make
+        // hide/reveal resolve by arrival order on every receiver (the classchat "stuck hidden"
+        // report). Reuses `current`'s shape, so `isPlausibleRemoteElement` on receivers holds.
+        const priorTomb = deps.tombstoneVersions?.get(syncKey) ?? 0;
+        const tombstone = { ...current, isDeleted: true, version: Math.max(current.version, priorTomb) + 1, versionNonce: randomVersionNonce(), updated: Date.now() };
         const tombstoneEnvelope = await encrypt(
           deps.roomKey,
           "element-delta",
@@ -75,6 +87,7 @@ export async function flushElementDeltas(deps: OutboundSyncDeps, syncedVersions:
         );
         const latest = deps.scene.getElement(element.id);
         if (latest && latest.version === versionAtScanTime) {
+          deps.tombstoneVersions?.set(syncKey, tombstone.version);
           deps.send(JSON.stringify({ ...tombstoneEnvelope, audience: "others" }));
         }
       } else if (!isAdminLayer && !isHeld) {

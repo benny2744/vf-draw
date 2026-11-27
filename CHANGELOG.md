@@ -20,6 +20,16 @@ All notable changes to Deviva Draw are documented here. The format follows
   past both frames, so every peer — the mover included — converges. Identical echoes, admin
   senders, and snapshot bulk merges never trigger the correction, so the flood cannot loop.
 
+- **Hiding and revealing an admin layer can no longer strand a peer on the wrong side.** The
+  tombstone a hidden layer sends to students used to carry the SAME `version`/`versionNonce` as the
+  admin-side live frame, so which copy survived depended on arrival order — and the reveal bump
+  could tie against it. Tombstones now take `max(live, previous tombstone) + 1` with a fresh nonce,
+  and the reveal is forced past the highest tombstone sent. Independently: when a receiving client
+  is itself an admin, a lost-layers-manifest's `adminLocked`/`audience` are no longer re-applied —
+  a re-joining admin served a stale cached snapshot used to re-hide a layer the active admin had
+  just revealed, re-forking live/tombstone frames across the whole room. Students still adopt the
+  teacher's lock unconditionally; admin-to-admin layer state is pure LWW.
+
 - **An admin layer lock reaches other peers on the next sync, not up to 30 seconds later.** Any
   layer-list change (lock, audience, rename, reorder) now publishes a snapshot on the same flush
   as an element edit. A peer whose own layer version is newer still adopts the admin's lock and
