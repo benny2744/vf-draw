@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { deckDocument, frameElement, loadDeck, startPresenting } from "./presentation-fixtures";
+import { selectionBluePixels } from "./selection-pixels";
 
 /**
  * What the audience sees, and does not: selection handles.
@@ -14,21 +15,6 @@ import { deckDocument, frameElement, loadDeck, startPresenting } from "./present
  * complaint — the selection could be "cleared" in a store and still be on screen for a frame.
  */
 
-/** Handle-blue pixels across every canvas layer: the selection outline and its resize handles. */
-async function selectionBluePixels(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const canvases = document.querySelector('[data-testid="deviva-draw-canvas-host"]')!.querySelectorAll("canvas");
-    let total = 0;
-    for (const canvas of canvases) {
-      const data = canvas.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, canvas.width, canvas.height).data;
-      for (let i = 0; i < data.length; i += 4) {
-        const [r, g, b, a] = [data[i]!, data[i + 1]!, data[i + 2]!, data[i + 3]!];
-        if (a > 100 && b > 180 && r < 120 && g > 90 && g < 190) total++;
-      }
-    }
-    return total;
-  });
-}
 
 /** One frame, selected — the state a presenter is in immediately after drawing it. */
 async function selectTheFrame(page: Page): Promise<void> {

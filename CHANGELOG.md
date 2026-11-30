@@ -11,8 +11,9 @@ All notable changes to Deviva Draw are documented here. The format follows
 - **The pen and highlighter stay armed after a stroke.** Both freehand tools shared the shape
   tools' commit handler, which hands control back to the select tool ("draw then adjust"). On a
   stylus that made every stroke disarm the pen, forcing a re-tap between strokes — writing became
-  one-stroke-per-click. A committed stroke is still selected (the style panel keeps working);
-  only the tool switch is dropped. Shapes and text keep the auto-revert unchanged.
+  one-stroke-per-click. Pen and highlighter now clear an old selection on entry and leave committed
+  ink unselected, so style changes affect future marks rather than rewriting the last one. Ink can
+  still be selected and edited deliberately. Shapes and text keep the auto-revert unchanged.
 - **A stale edit from a non-admin snaps back instead of haunting the mover.** An incoming
   element-delta that strictly loses the LWW comparison on the admin client was dropped silently:
   the sender kept a ghost edit nobody else would ever see (reported from classchat shared mode:
