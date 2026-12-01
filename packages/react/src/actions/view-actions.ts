@@ -185,6 +185,12 @@ export function buildViewActions(): Action[] {
       run: () => setEditorPreferences({ constantWidthPen: !getEditorPreferences().constantWidthPen }),
     },
     {
+      id: "toggle-smooth-pen-path",
+      labelKey: "action.toggleSmoothPenPath",
+      icon: "pencil",
+      run: () => setEditorPreferences({ smoothPenPath: !getEditorPreferences().smoothPenPath }),
+    },
+    {
       // View-only-allowed: presenting is the most read-only thing the app does — it *enters*
       // view-only itself. Enabled only with at least one frame, since frames are the slides.
       id: "present",

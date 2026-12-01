@@ -8,6 +8,7 @@ import { createTextElement } from "../elements/text-element";
 import { serializeScene } from "../persistence/serialize-scene";
 import { createFixedWidthTextMeasurer } from "../text/text-measurement";
 import { Scene } from "../scene/scene";
+import { halfFitPenPath } from "../render/half-path";
 import { EmptyExportSelectionError } from "./export-geometry";
 import { exportToSvg, readEmbeddedSceneDataFromSvg } from "./export-to-svg";
 import type { ExportToSvgOptions } from "./export-to-svg";
@@ -77,6 +78,20 @@ describe("exportToSvg — per-element-type markup", () => {
     const svg = exportToSvg(baseOptions(scene));
     expect(svg).toContain('fill="#00ff00"');
     expect(svg).toContain('stroke="none"');
+  });
+
+  it("exports the fitted pen path at the stroke's capture scale", () => {
+    const ink = createFreedrawElement({
+      x: 0, y: 0, width: 18, height: 4, points: [[0, 0, 0.2], [4, 3, 0.7], [8, 1, 0.5], [12, 4, 0.7], [18, 2, 0.4]],
+    });
+    const svgFor = (stroke: typeof ink) => {
+      const scene = new Scene();
+      scene.addElement(stroke);
+      return exportToSvg({ ...baseOptions(scene), scale: 2, embedSceneData: false });
+    };
+    const svg = svgFor({ ...ink, halfFitCaptureZoom: 1.5 });
+    expect(svg).toEqual(svgFor({ ...ink, points: halfFitPenPath(ink.points, 1.5) }));
+    expect(svg).not.toEqual(svgFor(ink));
   });
 
   it("text renders as one <text> element per wrapped line, escaping XSS-adjacent content", () => {

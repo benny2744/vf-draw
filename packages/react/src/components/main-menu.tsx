@@ -471,6 +471,14 @@ export function MainMenu(props: MainMenuProps) {
             >
               {t("action.toggleConstantWidthPen")}
             </MenuButton>
+            <MenuButton
+              testId="main-menu-smooth-pen-path"
+              icon="pencil"
+              checked={editorPreferences.smoothPenPath}
+              onClick={() => setEditorPreferences({ smoothPenPath: !editorPreferences.smoothPenPath })}
+            >
+              {t("action.toggleSmoothPenPath")}
+            </MenuButton>
             <div style={{ height: 1, background: "var(--dd-chrome-border)", margin: "4px 0" }} />
             <div style={sectionLabelStyle}>{t("menu.selectOn")}</div>
             <div style={{ display: "flex", gap: 2, padding: "0 4px 4px" }} role="radiogroup" aria-label={t("menu.selectOn")}>

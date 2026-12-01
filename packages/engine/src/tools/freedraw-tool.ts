@@ -51,6 +51,8 @@ export interface FreedrawToolDeps {
    * and re-interpreting them would silently rewrite drawings the user made under the old setting.
    */
   getConstantWidth?(): boolean;
+  /** Read once at pen-down. An omitted zoom uses the original pen path. */
+  getHalfFitCaptureZoom?(): number | undefined;
 }
 
 interface AbsoluteSample {
@@ -86,6 +88,7 @@ export class FreedrawTool extends NoOpToolHandler {
 
   override onGestureStart(point: Point, modifiers: ModifierKeys, pressure?: number, pointerType?: string): void {
     const simulatePressure = this.deps.getConstantWidth?.() ? false : NO_REAL_PRESSURE_POINTER_TYPES.has(pointerType ?? "mouse");
+    const captureZoom = this.deps.highlighter ? undefined : this.deps.getHalfFitCaptureZoom?.();
     const firstSample: AbsoluteSample = { x: point.x, y: point.y, pressure: this.pressureFor(pressure) };
     this.absolutePoints = [firstSample];
     this.deps.history.beginBatch();
@@ -98,6 +101,7 @@ export class FreedrawTool extends NoOpToolHandler {
       height: 0,
       points: [[0, 0, firstSample.pressure]],
       simulatePressure,
+      ...(captureZoom !== undefined && Number.isFinite(captureZoom) && captureZoom > 0 && { halfFitCaptureZoom: captureZoom }),
       highlighter: this.deps.highlighter ?? false,
       strokeColor: style.strokeColor,
       strokeWidth: style.strokeWidth,

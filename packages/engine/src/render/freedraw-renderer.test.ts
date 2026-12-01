@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createFreedrawElement } from "../elements/freedraw-element";
+import { halfFitPenPath } from "./half-path";
 import { createCamera } from "./camera";
 import { buildFreedrawStrokeOptions, computeFreedrawOutline, drawElementFreedraw, freedrawSceneRadius } from "./freedraw-renderer";
 import type { FreedrawDrawContext2D } from "./freedraw-renderer";
@@ -68,6 +69,22 @@ describe("computeFreedrawOutline — determinism", () => {
     const element = createFreedrawElement({ x: 0, y: 0, points: zigzagPoints(6), seed: 1 });
     const camera = createCamera();
     expect(computeFreedrawOutline(element, camera)).toEqual(computeFreedrawOutline(element, camera));
+  });
+
+  it("renders fitted ink at its capture scale and keeps legacy and highlighter geometry", () => {
+    const points = zigzagPoints(20);
+    const base = createFreedrawElement({ x: 2, y: 3, points });
+    const fitted = { ...base, halfFitCaptureZoom: 1.5 };
+    const baked = { ...base, points: halfFitPenPath(points, 1.5) };
+    for (const zoom of [0.5, 2]) {
+      const camera = createCamera({ zoom });
+      const outline = computeFreedrawOutline(fitted, camera);
+      expect(outline).toEqual(computeFreedrawOutline(baked, camera));
+      expect(outline).not.toEqual(computeFreedrawOutline(base, camera));
+      expect(computeFreedrawOutline({ ...fitted, highlighter: true }, camera)).toEqual(
+        computeFreedrawOutline({ ...base, highlighter: true }, camera),
+      );
+    }
   });
 
   it("produces a different outline when the camera zoom changes (screen-space geometry, not scene-space)", () => {

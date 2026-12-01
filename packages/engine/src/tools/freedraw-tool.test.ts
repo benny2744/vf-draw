@@ -33,6 +33,19 @@ describe("FreedrawTool — capture lifecycle", () => {
     expect(elements[0]?.strokeWidth).toBe(2);
   });
 
+  it("captures the path fit at pen-down for the entire stroke, including pen-up", () => {
+    const scene = new Scene();
+    const getHalfFitCaptureZoom = vi.fn<() => number | undefined>().mockReturnValueOnce(2);
+    const tool = new FreedrawTool({ scene, styleState: new ShapeStyleState(), history: fakeHistory(), getHalfFitCaptureZoom });
+    tool.onGestureStart({ x: 0, y: 0 }, NO_MODIFIERS, 0.4, "pen");
+    tool.onGestureMove({ x: 3, y: 2 }, NO_MODIFIERS, 0.6, "pen");
+    expect(freedrawElement(scene).halfFitCaptureZoom).toBe(2);
+    tool.onGestureEnd({ x: 5, y: 1 }, NO_MODIFIERS, 0, "pen");
+    expect(freedrawElement(scene).halfFitCaptureZoom).toBe(2);
+    expect(freedrawElement(scene).points).toEqual([[0, 0, 0.4], [3, 2, 0.6], [5, 1, 0]]);
+    expect(getHalfFitCaptureZoom).toHaveBeenCalledTimes(1);
+  });
+
   it("opens a history batch on gesture start", () => {
     const scene = new Scene();
     const history = fakeHistory();

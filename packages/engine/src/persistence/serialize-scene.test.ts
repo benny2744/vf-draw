@@ -48,13 +48,14 @@ describe("serializeScene / deserializeScene — round trip per element type", ()
     expect(roundTrip(scene).getElements()).toEqual(scene.getElements());
   });
 
-  it("round-trips a freedraw element's points and simulatePressure", () => {
+  it("round-trips a freedraw element's points, pressure mode and fit scale", () => {
     const scene = new Scene();
     scene.addElement(
       createFreedrawElement({
         x: 0, y: 0,
         points: [[0, 0, 0.2], [1, 1, 0.6], [2, 2, 1]],
         simulatePressure: false,
+        halfFitCaptureZoom: 1.75,
       }),
     );
     expect(roundTrip(scene).getElements()).toEqual(scene.getElements());

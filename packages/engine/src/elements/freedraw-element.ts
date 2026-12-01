@@ -30,6 +30,8 @@ export interface FreedrawElement extends BaseElement {
    * the user actually drew instead of re-guessing the input device.
    */
   simulatePressure: boolean;
+  /** Zoom at pen-down for the half-strength path fit. Absent on unfiltered ink. */
+  halfFitCaptureZoom?: number;
   /**
    * Whether this stroke is a *highlighter* mark rather than plain ink: rendered with a constant thick
    * nib (no pressure taper), translucent, and `multiply` compositing so it darkens whatever it crosses
@@ -43,6 +45,7 @@ export interface FreedrawElementCreationInput extends ElementCreationInput {
   points: readonly FreedrawPoint[];
   /** Defaults to `true` (simulate) — the safer default for callers that don't know their input device. */
   simulatePressure?: boolean;
+  halfFitCaptureZoom?: number;
   /** Defaults to `false` (plain ink) — see `FreedrawElement.highlighter`. */
   highlighter?: boolean;
 }
@@ -53,6 +56,7 @@ export function createFreedrawElement(input: FreedrawElementCreationInput): Free
     type: "freedraw",
     points: input.points,
     simulatePressure: input.simulatePressure ?? true,
+    ...(input.halfFitCaptureZoom !== undefined && { halfFitCaptureZoom: input.halfFitCaptureZoom }),
     highlighter: input.highlighter ?? false,
   };
 }

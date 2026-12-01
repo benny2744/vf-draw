@@ -21,9 +21,10 @@
  * unchanged stroke's outline on every redraw pass.
  */
 import { getStroke } from "perfect-freehand";
-import type { FreedrawElement } from "../elements/freedraw-element";
+import type { FreedrawElement, FreedrawPoint } from "../elements/freedraw-element";
 import type { Camera } from "./camera";
 import { sceneToScreen } from "./camera";
+import { halfFitPenPath } from "./half-path";
 import type { FreedrawOutlineCache } from "./freedraw-outline-cache";
 import type { RoughDrawContext2D } from "./rough-renderer";
 import { screenRectOf } from "./rough-shape-geometry";
@@ -73,9 +74,23 @@ export function freedrawSceneRadius(strokeWidth: number): number {
   return (strokeWidth * FREEDRAW_SIZE_SCALE) / 2;
 }
 
-/** Converts `element.points` (element-relative, scene-space) to absolute screen-space `[x, y, pressure]` triples for `getStroke`. */
+// Panning, zooming and export can reuse the fitted scene-space positions. A
+// gesture update replaces the raw point array, naturally invalidating this entry.
+const fittedPaths = new WeakMap<readonly FreedrawPoint[], { zoom: number; points: readonly FreedrawPoint[] }>();
+
+function penPath(element: FreedrawElement): readonly FreedrawPoint[] {
+  const { points, halfFitCaptureZoom: zoom } = element;
+  if (element.highlighter || zoom === undefined) return points;
+  const cached = fittedPaths.get(points);
+  if (cached?.zoom === zoom) return cached.points;
+  const fitted = halfFitPenPath(points, zoom);
+  fittedPaths.set(points, { zoom, points: fitted });
+  return fitted;
+}
+
+/** Converts element-relative positions to screen-space triples for `getStroke`. */
 function screenSpaceInput(element: FreedrawElement, camera: Camera): Array<[number, number, number]> {
-  return element.points.map(([x, y, pressure]) => {
+  return penPath(element).map(([x, y, pressure]) => {
     const screen = sceneToScreen({ x: element.x + x, y: element.y + y }, camera);
     return [screen.x, screen.y, pressure];
   });

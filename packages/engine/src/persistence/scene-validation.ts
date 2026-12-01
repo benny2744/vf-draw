@@ -176,6 +176,9 @@ function validateTypeSpecificFields(raw: Record<string, unknown>, index: number)
       if (!(Array.isArray(raw.points) && raw.points.length >= 1 && raw.points.every(isFreedrawPoint))) {
         return `${label}.points must be a non-empty array of [x, y, pressure] tuples`;
       }
+      if (raw.halfFitCaptureZoom !== undefined && !(isFiniteNumber(raw.halfFitCaptureZoom) && raw.halfFitCaptureZoom > 0)) {
+        return `${label}.halfFitCaptureZoom must be a positive finite number`;
+      }
       if (!isBoolean(raw.simulatePressure)) return `${label}.simulatePressure must be a boolean`;
       return null;
     }

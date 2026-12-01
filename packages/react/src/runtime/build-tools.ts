@@ -191,7 +191,13 @@ export function buildTools(
     getMidpointSnapEnabled: () => getEditorPreferences().snapMidpoints,
   });
   // Ink commits without the shape tools' select-and-switch callback; the next gesture is another mark.
-  const freedrawTool = new FreedrawTool({ scene, styleState, history: historyStack, getConstantWidth: () => getEditorPreferences().constantWidthPen });
+  const freedrawTool = new FreedrawTool({
+    scene,
+    styleState,
+    history: historyStack,
+    getConstantWidth: () => getEditorPreferences().constantWidthPen,
+    getHalfFitCaptureZoom: () => getEditorPreferences().smoothPenPath ? getCamera().zoom : undefined,
+  });
   // The highlighter is the freehand tool in "marker" mode — same gesture/style handling, but every
   // stroke it commits is a translucent multiply-blended highlighter (see `FreedrawElement.highlighter`).
   const highlighterTool = new FreedrawTool({ scene, styleState, history: historyStack, highlighter: true });

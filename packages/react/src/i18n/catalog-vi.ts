@@ -107,6 +107,7 @@ export const catalogVi: Record<TranslationKey, string> = {
   "action.toggleArrowBinding": "Kết nối mũi tên",
   "action.toggleSnapMidpoints": "Bám vào điểm giữa cạnh",
   "action.toggleConstantWidthPen": "Bút nét đều",
+  "action.toggleSmoothPenPath": "Làm mượt nét bút",
   "action.present": "Trình chiếu",
   "presentation.next": "Trang sau",
   "presentation.previous": "Trang trước",

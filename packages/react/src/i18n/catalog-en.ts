@@ -107,6 +107,7 @@ export const catalogEn = {
   "action.toggleArrowBinding": "Arrow binding",
   "action.toggleSnapMidpoints": "Snap to midpoints",
   "action.toggleConstantWidthPen": "Constant-width pen",
+  "action.toggleSmoothPenPath": "Smooth pen path",
   "action.present": "Present",
   "presentation.next": "Next slide",
   "presentation.previous": "Previous slide",

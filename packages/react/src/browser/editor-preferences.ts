@@ -27,10 +27,12 @@ export interface EditorPreferences {
   snapMidpoints: boolean;
   /** Whether new freehand strokes ignore pressure and draw at one uniform width. Affects new strokes only — see the engine's `FreedrawToolDeps.getConstantWidth`. */
   constantWidthPen: boolean;
+  /** Whether new pen strokes use half-strength path smoothing. */
+  smoothPenPath: boolean;
 }
 
-/** Every default preserves the behavior the editor had before these preferences existed — turning a preference on is opt-in, never a surprise on upgrade. */
-export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = { selectOnMode: "auto", arrowBinding: true, snapMidpoints: true, constantWidthPen: false };
+/** Defaults for new and existing preference records. */
+export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = { selectOnMode: "auto", arrowBinding: true, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true };
 
 function isSelectOnMode(value: unknown): value is SelectOnMode {
   return value === "auto" || value === "wrap" || value === "overlap";
@@ -49,6 +51,7 @@ export function parseEditorPreferences(raw: string | null): EditorPreferences {
       snapMidpoints: typeof record.snapMidpoints === "boolean" ? record.snapMidpoints : DEFAULT_EDITOR_PREFERENCES.snapMidpoints,
       // Absent in values stored before this field existed — the per-field fallback doubles as the version-tolerant upgrade path.
       constantWidthPen: typeof record.constantWidthPen === "boolean" ? record.constantWidthPen : DEFAULT_EDITOR_PREFERENCES.constantWidthPen,
+      smoothPenPath: typeof record.smoothPenPath === "boolean" ? record.smoothPenPath : DEFAULT_EDITOR_PREFERENCES.smoothPenPath,
     };
   } catch {
     return DEFAULT_EDITOR_PREFERENCES;
