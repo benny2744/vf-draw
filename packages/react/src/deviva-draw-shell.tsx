@@ -594,6 +594,7 @@ export const DevivaDrawShell = forwardRef<DevivaDrawHandle, DevivaDrawProps>(fun
           />
         )}
       </div>
+      {runtime && !presentationViewOnly && <TableCellEditorOverlay runtime={runtime} cameraStore={cameraStore} keyboardInsetPx={keyboardInsetPx} />}
       {runtime && !presentationViewOnly && (isNarrow ? <BottomToolbar runtime={runtime} onInsertImage={openImagePicker} /> : <Toolbar runtime={runtime} toolLocked={toolLock.value} onToggleLock={() => toolLock.set(!toolLock.value)} onInsertImage={openImagePicker} />)}
       {runtime && !panelsHidden && !isNarrow && <CanvasHint runtime={runtime} editSession={editSession} />}
       {runtime && !panelsHidden && <EmptyStateOverlay runtime={runtime} editSession={editSession} />}
@@ -727,7 +728,6 @@ export const DevivaDrawShell = forwardRef<DevivaDrawHandle, DevivaDrawProps>(fun
       {pendingPlacement && <ImagePlacementOverlay placement={pendingPlacement} getCamera={getCamera} />}
       {runtime && <LinkBadgesOverlay scene={runtime.scene} cameraStore={cameraStore} />}
       {runtime && !presentationViewOnly && <ImageCropOverlay runtime={runtime} cameraStore={cameraStore} />}
-      {runtime && !presentationViewOnly && <TableCellEditorOverlay runtime={runtime} cameraStore={cameraStore} keyboardInsetPx={keyboardInsetPx} />}
       {runtime && contextMenuTriggers.point && !presentationViewOnly && (
         <ContextMenu runtime={runtime} screenPoint={contextMenuTriggers.point} variant={contextMenuTriggers.variant} onClose={contextMenuTriggers.close} />
       )}

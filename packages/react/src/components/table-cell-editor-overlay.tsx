@@ -198,7 +198,8 @@ export function TableCellEditorOverlay(props: { runtime: DevivaRuntime; cameraSt
         resize: "none",
         outline: "none",
         overflow: "hidden",
-        zIndex: 40,
+        // Stay above the canvas but below the toolbar and other chrome.
+        zIndex: 0,
       }}
     />
   );
