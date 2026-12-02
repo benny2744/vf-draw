@@ -39,6 +39,12 @@ MIT license.
   cloud, heart, x-box, check-box, line, arrow (with shape-to-shape binding),
   freehand ink, highlighter, block arrows, text, sticky notes, frames, and image
   insert.
+- **Handwriting pens** — select Draw and use **Pen type** in the style panel to
+  choose Chisel marker, Pen, Round fineliner, or Fine fountain. Chisel marker is
+  the default, and the selected type applies to new strokes. Each stroke keeps
+  its appearance when the board is saved, shared, or exported. Toggle
+  **Menu → Preferences → Smooth pen path** to control half-strength smoothing
+  for new pen strokes.
 - **Sketchy, hand-drawn look** — powered by [rough.js](https://roughjs.com/) and
   [perfect-freehand](https://github.com/steveruizok/perfect-freehand), with solid
   styling when you want clean lines.

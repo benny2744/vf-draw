@@ -57,6 +57,18 @@ function App() {
 
 `<DevivaDraw/>` fills its parent — size the parent, not the component.
 
+## Drawing with a pen
+
+Select **Draw**, then choose **Pen type** in the style panel. The choices are
+Chisel marker, Pen, Round fineliner, and Fine fountain. Chisel marker is the
+default until the user selects another type. On a compact layout, open the
+style controls to choose a type. The choice applies to new strokes, and each
+stroke retains its pen type when saved, shared, or exported. Existing strokes
+keep the renderer and appearance they were saved with.
+
+New pen strokes also use half-strength path smoothing by default. Toggle
+**Menu → Preferences → Smooth pen path** for subsequent strokes.
+
 ## Reading what the user drew (diagram extraction)
 
 `onChange` fires (debounced) after every user-authored scene change — pan/zoom/selection never
