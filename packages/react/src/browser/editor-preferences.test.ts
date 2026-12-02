@@ -25,21 +25,33 @@ describe("parseEditorPreferences", () => {
   });
 
   it("defaults enable pen smoothing and preserve the other editor preferences", () => {
-    expect(DEFAULT_EDITOR_PREFERENCES).toEqual({ selectOnMode: "auto", arrowBinding: true, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true });
+    expect(DEFAULT_EDITOR_PREFERENCES).toEqual({ selectOnMode: "auto", arrowBinding: true, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true, penNib: "chisel" });
   });
 
   it("round-trips a valid stored value", () => {
-    const stored = { selectOnMode: "wrap", arrowBinding: false, snapMidpoints: false, constantWidthPen: true, smoothPenPath: false };
+    const stored = { selectOnMode: "wrap", arrowBinding: false, snapMidpoints: false, constantWidthPen: true, smoothPenPath: false, penNib: "fountain" };
     expect(parseEditorPreferences(JSON.stringify(stored))).toEqual(stored);
   });
 
   it("falls back per-field, so one bad field never discards the others", () => {
     const raw = JSON.stringify({ selectOnMode: "sideways", arrowBinding: false, snapMidpoints: "yes" });
-    expect(parseEditorPreferences(raw)).toEqual({ selectOnMode: "auto", arrowBinding: false, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true });
+    expect(parseEditorPreferences(raw)).toEqual({ selectOnMode: "auto", arrowBinding: false, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true, penNib: "chisel" });
+  });
+
+  it("ignores an unrecognized pen type without discarding other preferences", () => {
+    expect(parseEditorPreferences(JSON.stringify({ penNib: "unknown", smoothPenPath: false }))).toMatchObject({ penNib: "chisel", smoothPenPath: false });
   });
 
   it("upgrades a value stored before a field existed", () => {
-    expect(parseEditorPreferences(JSON.stringify({ selectOnMode: "overlap" }))).toEqual({ selectOnMode: "overlap", arrowBinding: true, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true });
+    expect(parseEditorPreferences(JSON.stringify({ selectOnMode: "overlap" }))).toEqual({ selectOnMode: "overlap", arrowBinding: true, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true, penNib: "chisel" });
+  });
+
+  it("replaces the retired brush preference while preserving other settings", () => {
+    expect(parseEditorPreferences(JSON.stringify({ penNib: "brush", smoothPenPath: false }))).toMatchObject({ penNib: "chisel", smoothPenPath: false });
+  });
+
+  it.each(["pen", "fineliner", "fountain", "chisel"] as const)("preserves an explicitly chosen %s", (penNib) => {
+    expect(parseEditorPreferences(JSON.stringify({ penNib })).penNib).toBe(penNib);
   });
 
   it.each([
@@ -56,7 +68,7 @@ describe("parseEditorPreferences", () => {
 describe("editor preferences storage round-trip", () => {
   it("writes and reads back the same value under the versioned key", () => {
     const storage = fakeStorage();
-    const preferences = { selectOnMode: "overlap", arrowBinding: false, snapMidpoints: true, constantWidthPen: true, smoothPenPath: false } as const;
+    const preferences = { selectOnMode: "overlap", arrowBinding: false, snapMidpoints: true, constantWidthPen: true, smoothPenPath: false, penNib: "chisel" } as const;
 
     writeStoredEditorPreferences(storage, preferences);
     expect(storage.values[EDITOR_PREFERENCES_STORAGE_KEY]).toBeDefined();

@@ -84,9 +84,16 @@ A cache over expensive per-element render output follows this shape (see
 - `set(element, camera, value)`.
 - `prune(liveIds)` — drops entries for ids no longer live; call once per actual redraw, not per mutation, since `Scene` soft-deletes and never purges.
 
-New per-element caches should follow this exact shape rather than inventing
-a new one — `images/image-decode-cache.ts` follows the same shape keyed on
-`fileId` instead of element id (files are content-addressed, shared across duplicate elements).
+Named freehand nibs also cache their scene-space polygon by immutable element
+snapshot in `render/freedraw-renderer.ts`. Canvas rendering projects that
+polygon to screen space, and culling, hit testing and export bounds share it
+through `render/freedraw-ink-geometry.ts`. This keeps the visible outline and
+interaction geometry aligned across zoom levels. Legacy strokes keep their
+existing screen-space outline path.
+
+Screen-space per-element caches should follow the same shape —
+`images/image-decode-cache.ts` follows it keyed on `fileId` instead of element
+id (files are content-addressed, shared across duplicate elements).
 
 ## Injectable-dependency pattern (DOM-free core)
 

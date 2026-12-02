@@ -131,3 +131,23 @@ describe("getVisibleElements", () => {
     expect(visible.map((el) => el.id)).toEqual([a.id, b.id, c.id]);
   });
 });
+
+describe("named pen culling", () => {
+  it("keeps ink visible when only its wide nib reaches the viewport", () => {
+    const stroke = createFreedrawElement({
+      x: 10, y: -5, width: 80, height: 0,
+      points: [[0, 0, 0.5], [40, 0, 0.5], [80, 0, 0.5]],
+      strokeWidth: 10, penNib: "chisel", simulatePressure: false,
+    });
+    expect(filterVisibleElements([stroke], createCamera(), { width: 100, height: 100 })).toEqual([stroke]);
+  });
+
+  it("keeps a rotated stroke visible when its unrotated bounds are offscreen", () => {
+    const stroke = createFreedrawElement({
+      x: 10, y: -30, width: 80, height: 0, angle: Math.PI / 2,
+      points: [[0, 0, 0.5], [40, 0, 0.5], [80, 0, 0.5]],
+      strokeWidth: 2, penNib: "chisel", simulatePressure: false,
+    });
+    expect(filterVisibleElements([stroke], createCamera(), { width: 100, height: 100 })).toEqual([stroke]);
+  });
+});

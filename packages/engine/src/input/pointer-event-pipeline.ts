@@ -74,9 +74,10 @@ function extractModifiers(event: { shiftKey: boolean; altKey: boolean; ctrlKey: 
   return { shift: event.shiftKey, alt: event.altKey, ctrl: event.ctrlKey, meta: event.metaKey };
 }
 
-/** Reads `pressure`/`pointerType` off a `PointerLikeEvent`, substituting the "no real signal" defaults when omitted. */
-function extractPointerSample(event: PointerLikeEvent): { pressure: number; pointerType: string } {
-  return { pressure: event.pressure ?? DEFAULT_SIMULATED_PRESSURE, pointerType: event.pointerType ?? DEFAULT_POINTER_TYPE };
+/** Preserve absent pen pressure so pressure-sensitive nibs can select a fallback. */
+function extractPointerSample(event: PointerLikeEvent): { pressure: number | undefined; pointerType: string } {
+  const pointerType = event.pointerType ?? DEFAULT_POINTER_TYPE;
+  return { pressure: pointerType === "pen" ? event.pressure : event.pressure ?? DEFAULT_SIMULATED_PRESSURE, pointerType };
 }
 
 const DEFAULT_PAN_TOOL_NAME = "pan";

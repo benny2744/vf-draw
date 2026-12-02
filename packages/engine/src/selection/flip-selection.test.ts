@@ -14,6 +14,19 @@ import {
 } from "../elements/shape-elements";
 import type { AnyElement } from "../elements/element-types";
 import { computeFlipChanges } from "./flip-selection";
+import { Scene } from "../scene/scene";
+import { elementCenter, rotatePointAroundCenter } from "../elements/element-geometry";
+import { computeFreedrawSceneOutline } from "../render/freedraw-renderer";
+import { freedrawInkGeometry } from "../render/freedraw-ink-geometry";
+import { hitTestElement } from "./hit-test";
+import { filterVisibleElements } from "../render/viewport-culling";
+import { createCamera } from "../render/camera";
+import { serializeScene, deserializeScene } from "../persistence/serialize-scene";
+import { computeExportBounds, computeExportFrame } from "../export/export-geometry";
+import { buildFreedrawSvgFragment } from "../export/svg-text-freedraw-image";
+import { exportToSvg } from "../export/export-to-svg";
+import { createFixedWidthTextMeasurer } from "../text/text-measurement";
+import rough from "roughjs";
 
 /** Element factories return a pre-insert shape; `Scene` stamps the rest. These tests never touch a scene. */
 function stored(element: object): AnyElement {
@@ -175,4 +188,61 @@ describe("computeFlipChanges — outlines that carry no mirrored variant", () =>
     expect(changesFor([text], "vertical", text.id).scale).toBeUndefined();
     expect(changesFor([text], "vertical", text.id).angle).toBeUndefined();
   });
+});
+
+describe("chisel flip", () => {
+  for (const axis of ["horizontal", "vertical"] as const) {
+    it(`mirrors the full ink outline, hits and exports after a ${axis} flip`, () => {
+      const scene = new Scene();
+      const original = scene.addElement(createFreedrawElement({
+        x: 30, y: 60, width: 100, height: 70, angle: Math.PI / 6,
+        points: [[0, 0, 0.5], [30, 30, 0.5], [60, 30, 0.5], [100, 70, 0.5]],
+        strokeWidth: 5, penNib: "chisel", simulatePressure: false,
+      }));
+      if (original.type !== "freedraw") throw new Error("Expected a freedraw element");
+      const center = elementCenter(original);
+      const originalOutline = computeFreedrawSceneOutline(original);
+      const flip = computeFlipChanges([original], axis)[0]!;
+      const flipped = scene.updateElement(original.id, flip.changes)!;
+      if (flipped.type !== "freedraw") throw new Error("Expected a freedraw element");
+      expect(flipped.points).toEqual(original.points);
+      expect(flipped.scale).toEqual(axis === "horizontal" ? [-1, 1] : [1, -1]);
+      const flippedOutline = computeFreedrawSceneOutline(flipped);
+      expect(flippedOutline).toHaveLength(originalOutline.length);
+
+      for (let i = 0; i < originalOutline.length; i++) {
+        const [x, y] = originalOutline[i]!;
+        const before = rotatePointAroundCenter({ x, y }, center, original.angle);
+        const [flipX, flipY] = flippedOutline[i]!;
+        const after = rotatePointAroundCenter({ x: flipX, y: flipY }, elementCenter(flipped), flipped.angle);
+        expect(after.x).toBeCloseTo(axis === "horizontal" ? 2 * center.x - before.x : before.x, 7);
+        expect(after.y).toBeCloseTo(axis === "vertical" ? 2 * center.y - before.y : before.y, 7);
+      }
+
+      const [px, py] = flippedOutline[Math.floor(flippedOutline.length / 2)]!;
+      const painted = rotatePointAroundCenter({ x: px, y: py }, elementCenter(flipped), flipped.angle);
+      expect(hitTestElement(flipped, painted, 0.001)).toBe(true);
+      const bounds = freedrawInkGeometry(flipped).bounds;
+      expect(filterVisibleElements([flipped], createCamera({ scrollX: -bounds.x, scrollY: -bounds.y }), { width: 1, height: 1 })).toEqual([flipped]);
+
+      const roundTrip = deserializeScene(JSON.parse(JSON.stringify(serializeScene(scene))));
+      if (!roundTrip.ok) throw new Error(roundTrip.error);
+      expect(roundTrip.scene.getElement(flipped.id)).toEqual(flipped);
+      const exportFrame = computeExportFrame(computeExportBounds([flipped], 0), 1);
+      const fragment = buildFreedrawSvgFragment(flipped, exportFrame.camera);
+      const svg = exportToSvg({ scene, roughGenerator: rough.generator(), textMeasurer: createFixedWidthTextMeasurer(6), padding: 0 });
+      expect(svg).toContain(fragment);
+      expect(svg).not.toContain("scale(");
+
+      const secondFlip = computeFlipChanges([flipped], axis)[0]!;
+      const restored = scene.updateElement(flipped.id, secondFlip.changes)!;
+      if (restored.type !== "freedraw") throw new Error("Expected a freedraw element");
+      expect(restored.scale).toEqual([1, 1]);
+      const restoredOutline = computeFreedrawSceneOutline(restored);
+      for (let i = 0; i < originalOutline.length; i++) {
+        expect(restoredOutline[i]![0]).toBeCloseTo(originalOutline[i]![0], 7);
+        expect(restoredOutline[i]![1]).toBeCloseTo(originalOutline[i]![1], 7);
+      }
+    });
+  }
 });

@@ -22,8 +22,9 @@
  */
 import { getStroke } from "perfect-freehand";
 import type { FreedrawElement, FreedrawPoint } from "../elements/freedraw-element";
+import { mirrorScaleOf } from "../elements/element-mirror";
 import type { Camera } from "./camera";
-import { sceneToScreen } from "./camera";
+import { createCamera, sceneToScreen } from "./camera";
 import { halfFitPenPath } from "./half-path";
 import type { FreedrawOutlineCache } from "./freedraw-outline-cache";
 import type { RoughDrawContext2D } from "./rough-renderer";
@@ -48,6 +49,8 @@ export interface FreedrawStrokeOptions {
   smoothing: number;
   streamline: number;
   simulatePressure: boolean;
+  last?: boolean;
+  end?: { taper: number };
 }
 
 /** Maps `element`'s style fields onto perfect-freehand's stroke options; `size` already includes `camera.zoom`. */
@@ -55,13 +58,47 @@ export function buildFreedrawStrokeOptions(element: FreedrawElement, camera: Cam
   // A highlighter draws as a broad, even-width swath: no pressure taper (constant nib), and a wider
   // size than an ink stroke of the same `strokeWidth`, matching how a real marker lays down flat color.
   const sizeScale = element.highlighter ? FREEDRAW_SIZE_SCALE * HIGHLIGHTER_SIZE_MULTIPLIER : FREEDRAW_SIZE_SCALE;
-  return {
+  const options: FreedrawStrokeOptions = {
     size: Math.max(1, element.strokeWidth * sizeScale * camera.zoom),
     thinning: element.highlighter ? 0 : DEFAULT_THINNING,
     smoothing: DEFAULT_SMOOTHING,
     streamline: DEFAULT_STREAMLINE,
     simulatePressure: element.highlighter ? false : element.simulatePressure,
   };
+  if (!element.penNib || element.highlighter) return options;
+
+  options.last = element.penInProgress !== true;
+  if (element.penNib === "fineliner" || element.penNib === "chisel") {
+    options.thinning = 0;
+    options.simulatePressure = false;
+    options.smoothing = 0.45;
+    options.streamline = 0.25;
+  } else if (element.penNib === "fountain") {
+    options.thinning = 0.3;
+    options.smoothing = 0.45;
+    options.streamline = 0.25;
+  } else {
+    options.thinning = 0.8;
+    options.smoothing = 0.5;
+    options.streamline = 0.3;
+    if (!element.penConstantWidth) {
+      let pathLength = 0;
+      const points = penPath(element);
+      const maxTaper = options.size * 1.5;
+      const taperStart = options.size * 4;
+      for (let i = 1; i < points.length && pathLength < taperStart + maxTaper; i++) {
+        pathLength += Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1]) * camera.zoom;
+      }
+      // Fade the taper in as the mark grows beyond the short-stroke range.
+      const taper = Math.min(maxTaper, Math.max(0, pathLength - taperStart));
+      if (taper > 0) options.end = { taper };
+    }
+  }
+  if (element.penConstantWidth) {
+    options.thinning = 0;
+    options.simulatePressure = false;
+  }
+  return options;
 }
 
 /**
@@ -105,7 +142,58 @@ function screenSpaceInput(element: FreedrawElement, camera: Camera): Array<[numb
  */
 export function computeFreedrawOutline(element: FreedrawElement, camera: Camera): Array<[number, number]> {
   if (element.points.length === 0) return [];
-  return getStroke(screenSpaceInput(element, camera), buildFreedrawStrokeOptions(element, camera));
+  if (!element.penNib || element.highlighter) {
+    return getStroke(screenSpaceInput(element, camera), buildFreedrawStrokeOptions(element, camera));
+  }
+  return computeFreedrawSceneOutline(element).map(([x, y]) => {
+    const point = sceneToScreen({ x, y }, camera);
+    return [point.x, point.y];
+  });
+}
+
+const namedOutlines = new WeakMap<FreedrawElement, Array<[number, number]>>();
+
+/** Named-nib polygon in scene coordinates before element rotation. */
+export function computeFreedrawSceneOutline(element: FreedrawElement): Array<[number, number]> {
+  const cached = namedOutlines.get(element);
+  if (cached) return cached;
+  if (element.points.length === 0) return [];
+  const camera = createCamera();
+  const points = screenSpaceInput(element, camera);
+  const options = buildFreedrawStrokeOptions(element, camera);
+  let outline: Array<[number, number]>;
+  if (element.penNib !== "chisel" || element.highlighter) {
+    outline = getStroke(points, options);
+  } else {
+    const [scaleX, scaleY] = mirrorScaleOf(element);
+    const centerX = element.x + element.width / 2;
+    const centerY = element.y + element.height / 2;
+    outline = chiselOutline(points, options).map(([x, y]) => [
+      centerX + (x - centerX) * scaleX,
+      centerY + (y - centerY) * scaleY,
+    ]);
+  }
+  if (Object.isFrozen(element)) namedOutlines.set(element, outline);
+  return outline;
+}
+
+function chiselOutline(points: Array<[number, number, number]>, options: FreedrawStrokeOptions): Array<[number, number]> {
+  // A circular stroke in stretched nib coordinates becomes a rounded ellipse
+  // after mapping back. Translate to the first sample to keep arithmetic stable.
+  const angle = Math.PI / 6;
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  const aspect = 0.55;
+  const [originX, originY] = points[0]!;
+  const transformed = points.map(([x, y, pressure]): [number, number, number] => {
+    const dx = x - originX;
+    const dy = y - originY;
+    return [dx * cosine + dy * sine, (-dx * sine + dy * cosine) / aspect, pressure];
+  });
+  return getStroke(transformed, options).map(([x, y]): [number, number] => [
+    originX + x * cosine - y * aspect * sine,
+    originY + x * sine + y * aspect * cosine,
+  ]);
 }
 
 /**
@@ -144,7 +232,7 @@ function resolveOutline(element: FreedrawElement, camera: Camera, cache?: Freedr
  * handles them, for a consistent look across element types. `cache` (optional) avoids recomputing
  * an unchanged stroke's outline on every redraw — see `FreedrawOutlineCache`'s module doc.
  */
-export function drawElementFreedraw(ctx: FreedrawDrawContext2D, element: FreedrawElement, camera: Camera, cache?: FreedrawOutlineCache): void {
+export function drawElementFreedraw(ctx: FreedrawDrawContext2D, element: FreedrawElement, camera: Camera, cache?: FreedrawOutlineCache, paint?: { strokeColor: string; opacity: number }): void {
   const outline = resolveOutline(element, camera, cache);
   const first = outline[0];
   if (!first) return;
@@ -152,7 +240,7 @@ export function drawElementFreedraw(ctx: FreedrawDrawContext2D, element: Freedra
   ctx.save();
   // A highlighter is translucent (its base alpha times the element's own opacity) and composited with
   // `multiply` so overlapping strokes and underlying shapes show through, darkened — the marker look.
-  const opacity = Math.min(1, Math.max(0, element.opacity / 100));
+  const opacity = Math.min(1, Math.max(0, (paint?.opacity ?? element.opacity) / 100));
   ctx.globalAlpha = element.highlighter ? opacity * HIGHLIGHTER_ALPHA : opacity;
   if (element.highlighter) ctx.globalCompositeOperation = "multiply";
 
@@ -165,7 +253,7 @@ export function drawElementFreedraw(ctx: FreedrawDrawContext2D, element: Freedra
     ctx.translate(-centerX, -centerY);
   }
 
-  ctx.fillStyle = element.strokeColor;
+  ctx.fillStyle = paint?.strokeColor ?? element.strokeColor;
   ctx.beginPath();
   ctx.moveTo(first[0], first[1]);
   for (const [x, y] of outline.slice(1)) ctx.lineTo(x, y);

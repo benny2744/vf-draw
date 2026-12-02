@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createFreedrawElement } from "../elements/freedraw-element";
 import { halfFitPenPath } from "./half-path";
-import { createCamera } from "./camera";
-import { buildFreedrawStrokeOptions, computeFreedrawOutline, drawElementFreedraw, freedrawSceneRadius } from "./freedraw-renderer";
+import { createCamera, sceneToScreen } from "./camera";
+import { buildFreedrawStrokeOptions, computeFreedrawOutline, computeFreedrawSceneOutline, drawElementFreedraw, freedrawSceneRadius } from "./freedraw-renderer";
 import type { FreedrawDrawContext2D } from "./freedraw-renderer";
 
 function fakeCtx(): FreedrawDrawContext2D {
@@ -27,6 +27,21 @@ function zigzagPoints(count: number): Array<readonly [number, number, number]> {
 }
 
 describe("buildFreedrawStrokeOptions", () => {
+  it("uses named nib settings without changing legacy pen options", () => {
+    const element = createFreedrawElement({ x: 0, y: 0, points: [[0, 0, 0.5], [40, 0, 0.5]], strokeWidth: 1 });
+    const camera = createCamera();
+    expect(buildFreedrawStrokeOptions(element, camera)).toMatchObject({ thinning: 0.6, streamline: 0.5 });
+    expect(buildFreedrawStrokeOptions({ ...element, penNib: "fineliner" }, camera)).toMatchObject({ thinning: 0, streamline: 0.25, last: true });
+    expect(buildFreedrawStrokeOptions({ ...element, penNib: "fountain", penInProgress: true }, camera)).toMatchObject({ thinning: 0.3, last: false });
+    expect(buildFreedrawStrokeOptions({ ...element, penNib: "brush" }, camera)).toMatchObject({ thinning: 0.8, end: { taper: 6 } });
+    expect(buildFreedrawStrokeOptions({ ...element, penNib: "brush", penConstantWidth: true }, camera).end).toBeUndefined();
+    expect(buildFreedrawStrokeOptions({ ...element, penNib: "brush", penConstantWidth: true, simulatePressure: true }, camera)).toMatchObject({ thinning: 0, simulatePressure: false });
+    expect(buildFreedrawStrokeOptions({ ...element, penNib: "chisel", simulatePressure: true }, camera).simulatePressure).toBe(false);
+    expect(buildFreedrawStrokeOptions({ ...element, points: [[0, 0, 0.5], [2, 0, 0.5]], penNib: "brush" }, camera).end).toBeUndefined();
+    expect(buildFreedrawStrokeOptions({ ...element, points: [[0, 0, 0.5], [16, 0, 0.5]], penNib: "brush" }, camera).end).toBeUndefined();
+    expect(buildFreedrawStrokeOptions({ ...element, points: [[0, 0, 0.5], [17, 0, 0.5]], penNib: "brush" }, camera).end).toEqual({ taper: 1 });
+    expect(buildFreedrawStrokeOptions({ ...element, points: [[0, 0, 0.5], [22, 0, 0.5]], penNib: "brush" }, camera).end).toEqual({ taper: 6 });
+  });
   it("scales size by strokeWidth and camera zoom", () => {
     const element = createFreedrawElement({ x: 0, y: 0, points: [[0, 0, 0.5]], strokeWidth: 2 });
     const options = buildFreedrawStrokeOptions(element, createCamera({ zoom: 3 }));
@@ -53,6 +68,41 @@ describe("freedrawSceneRadius", () => {
 });
 
 describe("computeFreedrawOutline — determinism", () => {
+  it("projects the exact scene outline at every zoom for named pens, including dots", () => {
+    for (const penNib of ["fineliner", "fountain", "brush", "chisel"] as const) {
+      for (const points of [[[0, 0, 0.5]] as const, [[0, 0, 0.4], [2, 4, 0.7], [14, 5, 0.2]] as const]) {
+        const element = Object.freeze(createFreedrawElement({ x: 12, y: -9, points, strokeWidth: 0.2, penNib }));
+        const sceneOutline = computeFreedrawSceneOutline(element);
+        expect(computeFreedrawSceneOutline(element)).toBe(sceneOutline);
+        for (const zoom of [0.1, 1, 3]) {
+          const camera = createCamera({ zoom, scrollX: 11, scrollY: -17 });
+          const expected = sceneOutline.map(([x, y]) => {
+            const screen = sceneToScreen({ x, y }, camera);
+            return [screen.x, screen.y];
+          });
+          expect(computeFreedrawOutline(element, camera)).toEqual(expected);
+        }
+      }
+    }
+  });
+  it("makes chisel strokes narrower along the nib axis than across it", () => {
+    function widthAtAngle(angle: number): number {
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      const points = Array.from({ length: 61 }, (_, i) => [i * 2 * cosine, i * 2 * sine, 0.5] as const);
+      const element = createFreedrawElement({ x: 0, y: 0, points, strokeWidth: 1, penNib: "chisel" });
+      const outline = computeFreedrawOutline(element, createCamera());
+      const projected = outline.map(([x, y]) => [x * cosine + y * sine, -x * sine + y * cosine] as const);
+      const intersections: number[] = [];
+      projected.forEach(([x, y], i) => {
+        const [nextX, nextY] = projected[(i + 1) % projected.length]!;
+        if ((x < 60) !== (nextX < 60)) intersections.push(y + (nextY - y) * (60 - x) / (nextX - x));
+      });
+      return Math.max(...intersections) - Math.min(...intersections);
+    }
+    expect(widthAtAngle(Math.PI / 6)).toBeCloseTo(2.2, 1);
+    expect(widthAtAngle(2 * Math.PI / 3)).toBeCloseTo(4, 1);
+  });
   it("returns an empty array for an element with no points", () => {
     const element = createFreedrawElement({ x: 0, y: 0, points: [] });
     expect(computeFreedrawOutline(element, createCamera())).toEqual([]);

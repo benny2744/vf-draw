@@ -44,6 +44,7 @@ async function storedFreedraw(page: Page): Promise<StoredFreedraw> {
 /** Draws a freehand stroke well clear of the left-edge properties panel. */
 async function drawStroke(page: Page): Promise<void> {
   await page.getByTestId("toolbar-freedraw-tool").click();
+  await page.getByTestId("pen-nib-select").selectOption("pen");
   await page.mouse.move(600, 300);
   await page.mouse.down();
   for (const x of [640, 680, 720, 760, 800]) await page.mouse.move(x, 300 + (x % 80));

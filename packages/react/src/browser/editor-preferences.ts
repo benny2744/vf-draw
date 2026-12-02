@@ -12,7 +12,7 @@
  * config already follow.
  */
 import { useSyncExternalStore } from "react";
-import type { SelectOnMode } from "@benny2744/engine";
+import type { PenNib, SelectOnMode } from "@benny2744/engine";
 import type { StorageLike } from "../theme/theme-storage";
 
 /** Unhyphenated app prefix + `:v1` version suffix, matching the theme/locale/library/input-device key convention. */
@@ -29,10 +29,16 @@ export interface EditorPreferences {
   constantWidthPen: boolean;
   /** Whether new pen strokes use half-strength path smoothing. */
   smoothPenPath: boolean;
+  /** Nib used for new freehand strokes. */
+  penNib: Exclude<PenNib, "brush"> | "pen";
 }
 
 /** Defaults for new and existing preference records. */
-export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = { selectOnMode: "auto", arrowBinding: true, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true };
+export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = { selectOnMode: "auto", arrowBinding: true, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true, penNib: "chisel" };
+
+function isPenNib(value: unknown): value is EditorPreferences["penNib"] {
+  return value === "pen" || value === "fineliner" || value === "fountain" || value === "chisel";
+}
 
 function isSelectOnMode(value: unknown): value is SelectOnMode {
   return value === "auto" || value === "wrap" || value === "overlap";
@@ -52,6 +58,7 @@ export function parseEditorPreferences(raw: string | null): EditorPreferences {
       // Absent in values stored before this field existed — the per-field fallback doubles as the version-tolerant upgrade path.
       constantWidthPen: typeof record.constantWidthPen === "boolean" ? record.constantWidthPen : DEFAULT_EDITOR_PREFERENCES.constantWidthPen,
       smoothPenPath: typeof record.smoothPenPath === "boolean" ? record.smoothPenPath : DEFAULT_EDITOR_PREFERENCES.smoothPenPath,
+      penNib: isPenNib(record.penNib) ? record.penNib : DEFAULT_EDITOR_PREFERENCES.penNib,
     };
   } catch {
     return DEFAULT_EDITOR_PREFERENCES;

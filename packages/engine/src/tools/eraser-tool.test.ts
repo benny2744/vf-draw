@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDiamondElement, createRectangleElement } from "../elements/shape-elements";
+import { createFreedrawElement } from "../elements/freedraw-element";
 import { Scene } from "../scene/scene";
 import { getOrCreateBoundText } from "../text/bound-text";
 import { EraserTool } from "./eraser-tool";
@@ -15,6 +16,19 @@ function liveCount(scene: Scene): number {
 }
 
 describe("EraserTool", () => {
+  it("erases a chisel stroke when the pointer touches its broad edge", () => {
+    const scene = new Scene();
+    const stroke = scene.addElement(createFreedrawElement({
+      x: 20, y: 30, width: 100, height: 0,
+      points: [[0, 0, 0.5], [50, 0, 0.5], [100, 0, 0.5]],
+      strokeWidth: 20, penNib: "chisel", simulatePressure: false,
+    }));
+    const tool = new EraserTool({ scene, history: fakeHistory(), getZoom: () => 1 });
+    tool.onGestureStart({ x: 70, y: 50 });
+    tool.onGestureEnd();
+    expect(scene.getElement(stroke.id)?.isDeleted).toBe(true);
+  });
+
   it("deletes the element under the pointer on release", () => {
     const scene = new Scene();
     scene.addElement(createRectangleElement({ x: 0, y: 0, width: 40, height: 40, backgroundColor: "#ff0000" }));

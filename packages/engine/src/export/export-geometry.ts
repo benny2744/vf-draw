@@ -9,6 +9,7 @@ import type { AnyElement } from "../elements/element-types";
 import { computeRotatedElementsBounds } from "../elements/element-geometry";
 import type { Camera } from "../render/camera";
 import { createCamera } from "../render/camera";
+import { freedrawInkGeometry } from "../render/freedraw-ink-geometry";
 import type { SceneRect } from "../render/viewport-culling";
 
 /** Product spec's supported export resolutions — 1x/2x/3x, matching a display's devicePixelRatio range. */
@@ -35,7 +36,11 @@ export class EmptyExportSelectionError extends Error {
  * `EmptyExportSelectionError` if `elements` has nothing to bound.
  */
 export function computeExportBounds(elements: readonly AnyElement[], padding: number = DEFAULT_EXPORT_PADDING): SceneRect {
-  const bounds = computeRotatedElementsBounds(elements);
+  const exportElements = elements.map((element) => {
+    if (element.type !== "freedraw" || !element.penNib || element.isDeleted) return element;
+    return { ...element, ...freedrawInkGeometry(element).bounds, angle: 0 };
+  });
+  const bounds = computeRotatedElementsBounds(exportElements);
   if (!bounds) throw new EmptyExportSelectionError();
   return {
     x: bounds.x - padding,
@@ -57,13 +62,13 @@ export interface ExportFrame {
  * top-left of an export canvas — the same `sceneToScreen`/`screenToScene` transform every other part
  * of this engine uses (`render/camera.ts`), just with a scroll offset chosen to fit *these* bounds
  * instead of whatever the live viewport happens to be scrolled to. Pixel dimensions are rounded to the
- * nearest whole pixel (never below 1) since a canvas backing store has no fractional pixels.
+ * next whole pixel (never below 1) since a canvas backing store has no fractional pixels.
  */
 export function computeExportFrame(bounds: SceneRect, scale: ExportScale): ExportFrame {
   const camera = createCamera({ scrollX: -bounds.x, scrollY: -bounds.y, zoom: scale });
   return {
     camera,
-    pixelWidth: Math.max(1, Math.round(bounds.width * scale)),
-    pixelHeight: Math.max(1, Math.round(bounds.height * scale)),
+    pixelWidth: Math.max(1, Math.ceil(bounds.width * scale)),
+    pixelHeight: Math.max(1, Math.ceil(bounds.height * scale)),
   };
 }

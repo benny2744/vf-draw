@@ -18,7 +18,7 @@ export type { AnyElement, ElementCreationInput, GenericElement } from "./element
 export { createGenericElement } from "./elements/element-types";
 export type { Arrowhead, ArrowBinding, ArrowElement, ArrowElementCreationInput, ArrowType } from "./elements/arrow-element";
 export { createArrowElement, DEFAULT_ARROW_TYPE, DEFAULT_END_ARROWHEAD, DEFAULT_START_ARROWHEAD } from "./elements/arrow-element";
-export type { FreedrawElement, FreedrawElementCreationInput, FreedrawPoint } from "./elements/freedraw-element";
+export type { FreedrawElement, FreedrawElementCreationInput, FreedrawPoint, PenNib } from "./elements/freedraw-element";
 export { createFreedrawElement } from "./elements/freedraw-element";
 export type { FrameElement, FrameElementCreationInput } from "./elements/frame-element";
 export { createFrameElement, MAX_FRAME_NOTES_LENGTH } from "./elements/frame-element";

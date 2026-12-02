@@ -50,7 +50,7 @@ function wrapElementFragment(inner: string, element: AnyElement, camera: Camera)
   if (element.angle !== 0) parts.push(`rotate(${(element.angle * 180) / Math.PI} ${centerX} ${centerY})`);
   // Mirroring is applied after (i.e. inside) the rotation, matching the canvas renderers, so a
   // rotated-then-flipped element exports exactly as it appears on screen.
-  if (isMirrored(element)) {
+  if (isMirrored(element) && !(element.type === "freedraw" && element.penNib === "chisel" && !element.highlighter)) {
     const [scaleX, scaleY] = mirrorScaleOf(element);
     parts.push(`translate(${centerX} ${centerY}) scale(${scaleX < 0 ? -1 : 1} ${scaleY < 0 ? -1 : 1}) translate(${-centerX} ${-centerY})`);
   }

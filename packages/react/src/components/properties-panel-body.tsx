@@ -23,7 +23,9 @@ import { OpacityRow, StyleSection } from "./style-section";
 import { ArrowStyleSection, TextPropertiesPanel, TextStyleSection } from "./type-style-sections";
 import { TableStyleSection } from "./table-style-section";
 import { useTranslation } from "../i18n/use-translation";
-import { ERASER_TOOL_NAME, FRAME_TOOL_NAME, LASER_TOOL_NAME, LASSO_TOOL_NAME, PAN_TOOL_NAME, SELECT_TOOL_NAME } from "../runtime/tool-names";
+import { useEditorPreferences } from "../browser/editor-preferences";
+import type { EditorPreferences } from "../browser/editor-preferences";
+import { ERASER_TOOL_NAME, FRAME_TOOL_NAME, FREEDRAW_TOOL_NAME, LASER_TOOL_NAME, LASSO_TOOL_NAME, PAN_TOOL_NAME, SELECT_TOOL_NAME } from "../runtime/tool-names";
 import type { DevivaRuntime } from "../runtime/runtime-types";
 
 const FILL_STYLE_OPTIONS: FillStyle[] = ["hachure", "cross-hatch", "solid", "zigzag"];
@@ -117,6 +119,7 @@ export interface PropertiesPanelBodyProps {
 export function PropertiesPanelBody(props: PropertiesPanelBodyProps) {
   const { runtime, onAfterApply } = props;
   const { t } = useTranslation();
+  const { preferences, setPreferences } = useEditorPreferences();
   const [, forceRender] = useReducer((count: number) => count + 1, 0);
 
   const apply = (partial: Partial<ShapeStyle>) => {
@@ -152,6 +155,22 @@ export function PropertiesPanelBody(props: PropertiesPanelBodyProps) {
 
   return (
     <>
+      {runtime.toolStateMachine.getActiveToolName() === FREEDRAW_TOOL_NAME && (
+        <label style={{ ...labelStyle, display: "block" }}>
+          {t("panel.penNib")}
+          <select
+            data-testid="pen-nib-select"
+            value={preferences.penNib}
+            onChange={(event) => setPreferences({ penNib: event.target.value as EditorPreferences["penNib"] })}
+            style={{ display: "block", width: "100%", minHeight: 44, marginTop: 4, padding: "6px 8px", border: "1px solid var(--dd-chrome-border)", borderRadius: 6, color: "var(--dd-text-primary)", background: "var(--dd-chrome-background-elevated)", fontFamily: "inherit", fontSize: 16 }}
+          >
+            <option value="chisel">{t("penNib.chisel")}</option>
+            <option value="pen">{t("penNib.pen")}</option>
+            <option value="fineliner">{t("penNib.fineliner")}</option>
+            <option value="fountain">{t("penNib.fountain")}</option>
+          </select>
+        </label>
+      )}
       <ColorPicker
         label={t("panel.stroke")}
         testId="stroke-color"

@@ -19,6 +19,46 @@ function freedrawElement(scene: Scene) {
 }
 
 describe("FreedrawTool — capture lifecycle", () => {
+  it("captures the named nib and width preference once and marks completion", () => {
+    const scene = new Scene();
+    let constantWidth = true;
+    const getPenNib = vi.fn(() => "brush" as const);
+    const tool = new FreedrawTool({ scene, styleState: new ShapeStyleState(), history: fakeHistory(), getPenNib, getConstantWidth: () => constantWidth });
+    tool.onGestureStart({ x: 0, y: 0 }, NO_MODIFIERS, 0.3, "pen");
+    expect(freedrawElement(scene)).toMatchObject({ penNib: "brush", penInProgress: true, penConstantWidth: true, simulatePressure: false });
+    constantWidth = false;
+    tool.onGestureMove({ x: 20, y: 0 }, NO_MODIFIERS, 0.9, "pen");
+    const versionBeforeLift = freedrawElement(scene).version;
+    tool.onGestureEnd({ x: 25, y: 0 }, NO_MODIFIERS, 0, "pen");
+    expect(freedrawElement(scene)).toMatchObject({ penNib: "brush", penInProgress: false, penConstantWidth: true });
+    expect(freedrawElement(scene).version).toBe(versionBeforeLift + 1);
+    expect(freedrawElement(scene).points.map((point) => point[2])).toEqual([0.5, 0.5, 0.5]);
+    expect(getPenNib).toHaveBeenCalledTimes(1);
+  });
+
+  it("simulates missing stylus pressure but retains a real constant 0.5 signal", () => {
+    for (const pressure of [undefined, 0.5]) {
+      const scene = new Scene();
+      const tool = new FreedrawTool({ scene, styleState: new ShapeStyleState(), history: fakeHistory(), getPenNib: () => "fountain" });
+      tool.onGestureStart({ x: 0, y: 0 }, NO_MODIFIERS, pressure, "pen");
+      expect(freedrawElement(scene).simulatePressure).toBe(pressure === undefined);
+    }
+  });
+
+  it("keeps the last contact pressure on release for named pens and leaves legacy captures unchanged", () => {
+    for (const [penNib, lastContact, expectedRelease] of [
+      ["fountain", 0.7, 0.7],
+      ["fountain", 0.12, 0.12],
+      [undefined, 0.7, 0],
+    ] as const) {
+      const scene = new Scene();
+      const tool = new FreedrawTool({ scene, styleState: new ShapeStyleState(), history: fakeHistory(), getPenNib: () => penNib });
+      tool.onGestureStart({ x: 0, y: 0 }, NO_MODIFIERS, 0.7, "pen");
+      tool.onGestureMove({ x: 5, y: 0 }, NO_MODIFIERS, lastContact, "pen");
+      tool.onGestureEnd({ x: 8, y: 0 }, NO_MODIFIERS, 0, "pen");
+      expect(freedrawElement(scene).points.map((point) => point[2])).toEqual([0.7, lastContact, expectedRelease]);
+    }
+  });
   it("adds a freedraw element to the scene on gesture start, styled from the current style", () => {
     const scene = new Scene();
     const styleState = new ShapeStyleState({ strokeColor: "#ff0000", strokeWidth: 2 });

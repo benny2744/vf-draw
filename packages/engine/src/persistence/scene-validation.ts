@@ -179,6 +179,11 @@ function validateTypeSpecificFields(raw: Record<string, unknown>, index: number)
       if (raw.halfFitCaptureZoom !== undefined && !(isFiniteNumber(raw.halfFitCaptureZoom) && raw.halfFitCaptureZoom > 0)) {
         return `${label}.halfFitCaptureZoom must be a positive finite number`;
       }
+      if (raw.penNib !== undefined && !isOneOf(raw.penNib, ["fineliner", "fountain", "brush", "chisel"])) {
+        return `${label}.penNib must be a supported pen nib`;
+      }
+      if (raw.penInProgress !== undefined && !isBoolean(raw.penInProgress)) return `${label}.penInProgress must be a boolean`;
+      if (raw.penConstantWidth !== undefined && !isBoolean(raw.penConstantWidth)) return `${label}.penConstantWidth must be a boolean`;
       if (!isBoolean(raw.simulatePressure)) return `${label}.simulatePressure must be a boolean`;
       return null;
     }

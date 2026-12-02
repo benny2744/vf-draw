@@ -109,3 +109,26 @@ describe("computeExportFrame", () => {
     expect(frame.pixelHeight).toBe(1);
   });
 });
+
+describe("named pen export geometry", () => {
+  it("contains the whole rotated chisel outline even with no export padding", async () => {
+    const { createFreedrawElement } = await import("../elements/freedraw-element");
+    const { computeFreedrawOutline } = await import("../render/freedraw-renderer");
+    const { createCamera } = await import("../render/camera");
+    const { elementCenter, rotatePointAroundCenter } = await import("../elements/element-geometry");
+    const stroke = createFreedrawElement({
+      x: 20, y: 30, width: 100, height: 0, angle: Math.PI / 3,
+      points: [[0, 0, 0.5], [50, 0, 0.5], [100, 0, 0.5]],
+      strokeWidth: 10, penNib: "chisel", simulatePressure: false,
+    });
+    const bounds = computeExportBounds([stroke], 0);
+    const frame = computeExportFrame(bounds, 1);
+    for (const [x, y] of computeFreedrawOutline(stroke, createCamera())) {
+      const point = rotatePointAroundCenter({ x, y }, elementCenter(stroke), stroke.angle);
+      expect(point.x).toBeGreaterThanOrEqual(bounds.x - 1e-9);
+      expect(point.y).toBeGreaterThanOrEqual(bounds.y - 1e-9);
+      expect(point.x - bounds.x).toBeLessThanOrEqual(frame.pixelWidth + 1e-9);
+      expect(point.y - bounds.y).toBeLessThanOrEqual(frame.pixelHeight + 1e-9);
+    }
+  });
+});
