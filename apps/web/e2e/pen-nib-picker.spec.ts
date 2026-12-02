@@ -13,21 +13,29 @@ for (const layout of ["desktop", "mobile"] as const) {
       if (layout === "mobile") await page.getByTestId("mobile-properties-toggle").click();
 
       const picker = page.getByTestId("pen-nib-select");
-      await expect(picker).toHaveValue("pen");
-      await picker.selectOption("fountain");
+      await expect(picker).toHaveValue("chisel");
+      await expect(picker.locator("option")).toHaveText(["Chisel marker", "Pen", "Round fineliner", "Fine fountain"]);
       if (layout === "mobile") await page.getByTestId("mobile-properties-toggle").click();
 
       const x = layout === "mobile" ? 290 : 500;
-      await page.mouse.move(x, 400);
-      await page.mouse.down();
-      await page.mouse.move(x + 30, 410, { steps: 10 });
-      await page.mouse.up();
+      const drawLine = async (y: number) => {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 30, y + 10, { steps: 10 });
+        await page.mouse.up();
+      };
+      await drawLine(400);
+      if (layout === "mobile") await page.getByTestId("mobile-properties-toggle").click();
+      await picker.selectOption("fountain");
+      if (layout === "mobile") await page.getByTestId("mobile-properties-toggle").click();
+      await drawLine(445);
 
       await expect.poll(() => page.evaluate(() => {
         const document = JSON.parse(localStorage.getItem("devivadraw:autosave:v1") ?? "null");
         const scene = document?.pages ? document.pages[0].scene : document;
-        return scene?.elements.find((element: { type: string }) => element.type === "freedraw")?.penNib;
-      })).toBe("fountain");
+        return scene?.elements.filter((element: { type: string }) => element.type === "freedraw")
+          .map((stroke: { penNib: string }) => stroke.penNib);
+      })).toEqual(["chisel", "fountain"]);
 
       await page.reload();
       await draw.click();

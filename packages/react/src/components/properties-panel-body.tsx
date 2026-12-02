@@ -164,11 +164,10 @@ export function PropertiesPanelBody(props: PropertiesPanelBodyProps) {
             onChange={(event) => setPreferences({ penNib: event.target.value as EditorPreferences["penNib"] })}
             style={{ display: "block", width: "100%", minHeight: 44, marginTop: 4, padding: "6px 8px", border: "1px solid var(--dd-chrome-border)", borderRadius: 6, color: "var(--dd-text-primary)", background: "var(--dd-chrome-background-elevated)", fontFamily: "inherit", fontSize: 16 }}
           >
+            <option value="chisel">{t("penNib.chisel")}</option>
             <option value="pen">{t("penNib.pen")}</option>
             <option value="fineliner">{t("penNib.fineliner")}</option>
             <option value="fountain">{t("penNib.fountain")}</option>
-            <option value="brush">{t("penNib.brush")}</option>
-            <option value="chisel">{t("penNib.chisel")}</option>
           </select>
         </label>
       )}

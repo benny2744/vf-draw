@@ -155,7 +155,6 @@ export const catalogEn = {
   "penNib.pen": "Pen",
   "penNib.fineliner": "Round fineliner",
   "penNib.fountain": "Fine fountain",
-  "penNib.brush": "Soft brush",
   "penNib.chisel": "Chisel marker",
   "panel.strokeStyle": "Stroke style",
   "panel.roughness": "Sloppiness",

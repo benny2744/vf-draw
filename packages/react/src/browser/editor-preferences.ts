@@ -30,14 +30,14 @@ export interface EditorPreferences {
   /** Whether new pen strokes use half-strength path smoothing. */
   smoothPenPath: boolean;
   /** Nib used for new freehand strokes. */
-  penNib: PenNib | "pen";
+  penNib: Exclude<PenNib, "brush"> | "pen";
 }
 
 /** Defaults for new and existing preference records. */
-export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = { selectOnMode: "auto", arrowBinding: true, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true, penNib: "pen" };
+export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = { selectOnMode: "auto", arrowBinding: true, snapMidpoints: true, constantWidthPen: false, smoothPenPath: true, penNib: "chisel" };
 
 function isPenNib(value: unknown): value is EditorPreferences["penNib"] {
-  return value === "pen" || value === "fineliner" || value === "fountain" || value === "brush" || value === "chisel";
+  return value === "pen" || value === "fineliner" || value === "fountain" || value === "chisel";
 }
 
 function isSelectOnMode(value: unknown): value is SelectOnMode {

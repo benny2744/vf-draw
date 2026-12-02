@@ -155,7 +155,6 @@ export const catalogVi: Record<TranslationKey, string> = {
   "penNib.pen": "Bút",
   "penNib.fineliner": "Bút nét mảnh đầu tròn",
   "penNib.fountain": "Bút máy nét mảnh",
-  "penNib.brush": "Bút lông mềm",
   "penNib.chisel": "Bút đầu dẹt",
   "panel.strokeStyle": "Kiểu nét",
   "panel.roughness": "Độ nguệch ngoạc",
