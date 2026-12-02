@@ -17,6 +17,8 @@ import { createElementBase } from "./element-factory-defaults";
 /** One captured sample: position relative to the owning element's `(x, y)` origin, plus pressure in `[0, 1]`. */
 export type FreedrawPoint = readonly [x: number, y: number, pressure: number];
 
+export type PenNib = "fineliner" | "fountain" | "brush" | "chisel";
+
 export interface FreedrawElement extends BaseElement {
   type: "freedraw";
   /** Vertices in draw order, relative to `(x, y)` — at least one for a committed element. */
@@ -32,6 +34,12 @@ export interface FreedrawElement extends BaseElement {
   simulatePressure: boolean;
   /** Zoom at pen-down for the half-strength path fit. Absent on unfiltered ink. */
   halfFitCaptureZoom?: number;
+  /** Absent on strokes using the original pen renderer. */
+  penNib?: PenNib;
+  /** True while a named stroke is still receiving input from its author. */
+  penInProgress?: boolean;
+  /** The constant-width preference captured for this stroke. */
+  penConstantWidth?: boolean;
   /**
    * Whether this stroke is a *highlighter* mark rather than plain ink: rendered with a constant thick
    * nib (no pressure taper), translucent, and `multiply` compositing so it darkens whatever it crosses
@@ -46,6 +54,9 @@ export interface FreedrawElementCreationInput extends ElementCreationInput {
   /** Defaults to `true` (simulate) — the safer default for callers that don't know their input device. */
   simulatePressure?: boolean;
   halfFitCaptureZoom?: number;
+  penNib?: PenNib;
+  penInProgress?: boolean;
+  penConstantWidth?: boolean;
   /** Defaults to `false` (plain ink) — see `FreedrawElement.highlighter`. */
   highlighter?: boolean;
 }
@@ -57,6 +68,9 @@ export function createFreedrawElement(input: FreedrawElementCreationInput): Free
     points: input.points,
     simulatePressure: input.simulatePressure ?? true,
     ...(input.halfFitCaptureZoom !== undefined && { halfFitCaptureZoom: input.halfFitCaptureZoom }),
+    ...(input.penNib !== undefined && { penNib: input.penNib }),
+    ...(input.penInProgress !== undefined && { penInProgress: input.penInProgress }),
+    ...(input.penConstantWidth !== undefined && { penConstantWidth: input.penConstantWidth }),
     highlighter: input.highlighter ?? false,
   };
 }

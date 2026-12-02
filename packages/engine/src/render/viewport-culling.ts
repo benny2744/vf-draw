@@ -9,6 +9,7 @@ import type { AnyElement } from "../elements/element-types";
 import type { Scene } from "../scene/scene";
 import type { Camera } from "./camera";
 import { screenToScene } from "./camera";
+import { freedrawInkGeometry } from "./freedraw-ink-geometry";
 
 export interface ViewportSize {
   width: number;
@@ -63,7 +64,11 @@ export function filterVisibleElements(
   viewportSize: ViewportSize,
 ): AnyElement[] {
   const rect = getVisibleSceneRect(camera, viewportSize);
-  return elements.filter((element) => !element.isDeleted && elementIntersectsRect(element, rect));
+  return elements.filter((element) => {
+    if (element.isDeleted) return false;
+    if (element.type !== "freedraw" || !element.penNib) return elementIntersectsRect(element, rect);
+    return elementIntersectsRect(freedrawInkGeometry(element).bounds, rect);
+  });
 }
 
 /**

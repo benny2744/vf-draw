@@ -7,6 +7,7 @@
 import type { Drawable } from "roughjs/bin/core";
 import { describe, expect, it, vi } from "vitest";
 import { createRectangleElement } from "../elements/shape-elements";
+import { createFreedrawElement } from "../elements/freedraw-element";
 import { ImageDecodeCache } from "../images/image-decode-cache";
 import { createFixedWidthTextMeasurer } from "../text/text-measurement";
 import { createCamera } from "./camera";
@@ -14,6 +15,7 @@ import type { RenderSceneContext2D } from "./render-scene-to-canvas";
 import { renderSceneToCanvas } from "./render-scene-to-canvas";
 import type { RoughCanvasDrawer } from "./rough-renderer";
 import { Scene } from "../scene/scene";
+import { FreedrawOutlineCache } from "./freedraw-outline-cache";
 
 function fakeContext(): RenderSceneContext2D {
   return {
@@ -41,6 +43,23 @@ function baseOptions(roughCanvas: RoughCanvasDrawer) {
 }
 
 describe("renderSceneToCanvas", () => {
+  it("uses original ink geometry while applying theme and erase-preview paint", () => {
+    const scene = new Scene();
+    const stroke = scene.addElement(createFreedrawElement({ x: 10, y: 10, points: [[0, 0, 0.5], [30, 10, 0.5]], width: 30, height: 10, penNib: "brush", strokeColor: "#111111", opacity: 80 }));
+    const ctx = fakeContext();
+    let paint: { fillStyle: unknown; alpha: number } | undefined;
+    ctx.fill = vi.fn(() => { paint = { fillStyle: ctx.fillStyle, alpha: ctx.globalAlpha }; });
+    const cache = new FreedrawOutlineCache();
+    const cacheSet = vi.spyOn(cache, "set");
+    renderSceneToCanvas(ctx, scene, createCamera(), { width: 100, height: 100 }, {
+      ...baseOptions(fakeRoughCanvas()),
+      freedrawOutlineCache: cache,
+      pendingEraseIds: new Set([stroke.id]),
+      adaptColors: { stroke: () => "#eeeeee", background: (color) => color },
+    });
+    expect(cacheSet).toHaveBeenCalledWith(stroke, expect.anything(), expect.anything());
+    expect(paint).toEqual({ fillStyle: "#eeeeee", alpha: 0.28 });
+  });
   it("draws only the elements passed via the `elements` override, ignoring the rest of the scene", () => {
     const scene = new Scene();
     scene.addElement(createRectangleElement({ x: 0, y: 0, width: 10, height: 10 }));

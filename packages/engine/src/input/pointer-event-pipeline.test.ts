@@ -58,6 +58,12 @@ describe("PointerEventPipeline pressure/pointerType threading", () => {
     expect(selectTool.pointerSamples[0]).toEqual({ pressure: 0.5, pointerType: "mouse" });
   });
 
+  it("preserves missing stylus pressure so the pen can select a fallback", () => {
+    const { element, selectTool } = buildHarness();
+    element.firePointerDown({ pointerId: 1, clientX: 0, clientY: 0, pointerType: "pen" });
+    expect(selectTool.pointerSamples[0]).toEqual({ pressure: undefined, pointerType: "pen" });
+  });
+
   it("threads pressure through every stage of the gesture, not just gesture start", () => {
     const { element, selectTool } = buildHarness();
     element.firePointerDown({ pointerId: 1, clientX: 0, clientY: 0, pressure: 0.9, pointerType: "pen" });

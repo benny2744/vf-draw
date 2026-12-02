@@ -197,6 +197,10 @@ export function buildTools(
     history: historyStack,
     getConstantWidth: () => getEditorPreferences().constantWidthPen,
     getHalfFitCaptureZoom: () => getEditorPreferences().smoothPenPath ? getCamera().zoom : undefined,
+    getPenNib: () => {
+      const nib = getEditorPreferences().penNib;
+      return nib === "pen" ? undefined : nib;
+    },
   });
   // The highlighter is the freehand tool in "marker" mode — same gesture/style handling, but every
   // stroke it commits is a translucent multiply-blended highlighter (see `FreedrawElement.highlighter`).

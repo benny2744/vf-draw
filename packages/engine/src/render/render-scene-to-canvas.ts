@@ -126,7 +126,10 @@ export function renderSceneToCanvas(ctx: RenderSceneContext2D, scene: Scene, cam
   const visible = filterVisibleElements(elements, camera, { width, height });
   for (const element of visible) {
     if (element.type === "freedraw") {
-      drawElementFreedraw(ctx, prepare(element), camera, freedrawOutlineCache);
+      drawElementFreedraw(ctx, element, camera, freedrawOutlineCache, {
+        strokeColor: adaptColors?.stroke(element.strokeColor) ?? element.strokeColor,
+        opacity: pendingEraseIds?.has(element.id) ? element.opacity * ERASE_PREVIEW_OPACITY_FACTOR : element.opacity,
+      });
     } else if (element.type === "text") {
       // Paint the live draft for the element being edited (its committed `text` is stale mid-edit);
       // every other text element paints its own committed `text`. See `textDraft`'s doc.

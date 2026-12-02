@@ -225,3 +225,18 @@ describe("topmostElementAt", () => {
     expect(topmostElementAt(scene, { x: 500, y: 500 }, 2)).toBeNull();
   });
 });
+
+describe("named pen ink", () => {
+  it("selects and erases the visible edge of a wide chisel, including after rotation", () => {
+    const stroke = createFreedrawElement({
+      x: 20, y: 30, width: 100, height: 0,
+      points: [[0, 0, 0.5], [50, 0, 0.5], [100, 0, 0.5]],
+      strokeWidth: 10, penNib: "chisel", simulatePressure: false,
+    });
+    expect(hitTestElement(stroke, { x: 70, y: 38 }, 0)).toBe(true);
+    expect(hitTestElement(stroke, { x: 70, y: 60 }, 0)).toBe(false);
+    const rotated = { ...stroke, angle: Math.PI / 2 };
+    expect(hitTestElement(rotated, { x: 62, y: 30 }, 0)).toBe(true);
+    expect(hitTestElement(rotated, { x: 40, y: 30 }, 0)).toBe(false);
+  });
+});

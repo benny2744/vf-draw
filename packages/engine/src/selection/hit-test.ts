@@ -18,6 +18,7 @@ import type { PolygonShapeType } from "../elements/polygon-shape-geometry";
 import { blockArrowUnitVertices, polygonShapeUnitVertices } from "../elements/polygon-shape-geometry";
 import type { BlockArrowDirection } from "../elements/shape-elements";
 import { arrowPathPoints } from "../render/arrow-path";
+import { freedrawInkGeometry } from "../render/freedraw-ink-geometry";
 import type { Point } from "../render/camera";
 import type { Scene } from "../scene/scene";
 import { findBoundTextRef } from "../text/bound-text";
@@ -44,10 +45,12 @@ function hasLabel(element: AnyElement): boolean {
  * mirroring. Undoing the mirror here is what keeps an asymmetric flipped outline (a parallelogram's
  * lean, a check-box's tick) clickable where it is actually drawn — every per-type test below works
  * from the unmirrored geometry, so reflecting the point is equivalent to reflecting the shape.
+ * Chisel ink already includes that reflection in its outline.
  */
-function toLocalRelativePoint(element: Pick<AnyElement, "x" | "y" | "width" | "height" | "angle" | "scale">, point: Point): Point {
+function toLocalRelativePoint(element: Pick<AnyElement, "x" | "y" | "width" | "height" | "angle" | "scale">, point: Point, undoMirror = true): Point {
   const unrotated = rotatePointAroundCenter(point, elementCenter(element), -element.angle);
   const local = { x: unrotated.x - element.x, y: unrotated.y - element.y };
+  if (!undoMirror) return local;
   const [scaleX, scaleY] = mirrorScaleOf(element);
   return { x: scaleX < 0 ? element.width - local.x : local.x, y: scaleY < 0 ? element.height - local.y : local.y };
 }
@@ -110,6 +113,19 @@ function relativePoints(points: readonly (readonly number[] | { x: number; y: nu
   return points.map((point) => (isXYPoint(point) ? point : { x: point[0]!, y: point[1]! }));
 }
 
+/** Canvas uses the nonzero winding rule when filling a self-overlapping ink polygon. */
+function pointInInk(point: Point, vertices: readonly Point[]): boolean {
+  let winding = 0;
+  for (let i = 0; i < vertices.length; i++) {
+    const a = vertices[i]!;
+    const b = vertices[(i + 1) % vertices.length]!;
+    const cross = (b.x - a.x) * (point.y - a.y) - (point.x - a.x) * (b.y - a.y);
+    if (a.y <= point.y && b.y > point.y && cross > 0) winding++;
+    if (a.y > point.y && b.y <= point.y && cross < 0) winding--;
+  }
+  return winding !== 0;
+}
+
 /** Dispatches to the correct per-type test. `tolerance` is already in scene units — see the module doc. */
 /** Optional hit-test behavior tweaks. */
 export interface HitTestOptions {
@@ -126,7 +142,8 @@ export function hitTestElement(element: AnyElement, point: Point, tolerance: num
   if (element.isDeleted || element.locked || element.adminLocked) return false;
   if (element.type === "text" && element.containerId !== null) return false; // bound text: see module doc
 
-  const local = toLocalRelativePoint(element, point);
+  const chiselMirroredInOutline = element.type === "freedraw" && element.penNib === "chisel" && !element.highlighter;
+  const local = toLocalRelativePoint(element, point, !chiselMirroredInOutline);
   const filled = isFilled(element) || hasLabel(element) || (options?.interiorForClosedShapes ?? false);
 
   switch (element.type) {
@@ -174,6 +191,15 @@ export function hitTestElement(element: AnyElement, point: Point, tolerance: num
       // endpoints — otherwise the arrow would be grabbable along a line it is not drawn on.
       return distanceToPolyline(local, arrowPathPoints(element), false) <= tolerance;
     case "freedraw": {
+      if (element.penNib) {
+        const geometry = freedrawInkGeometry(element);
+        const bounds = geometry.bounds;
+        if (point.x < bounds.x - tolerance || point.x > bounds.x + bounds.width + tolerance ||
+            point.y < bounds.y - tolerance || point.y > bounds.y + bounds.height + tolerance) return false;
+        const unrotated = { x: local.x + element.x, y: local.y + element.y };
+        return pointInInk(unrotated, geometry.outline) ||
+          distanceToPolyline(unrotated, geometry.outline, true) <= tolerance;
+      }
       // Ink only, never the enclosed area — deliberately unlike Excalidraw, which counts the inside of
       // a closed freehand loop when the stroke has a fill. Nothing here can produce that fill: the
       // freedraw renderer paints the ink outline from `strokeColor` and never reads `backgroundColor`,

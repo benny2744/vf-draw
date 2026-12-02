@@ -56,6 +56,9 @@ describe("serializeScene / deserializeScene — round trip per element type", ()
         points: [[0, 0, 0.2], [1, 1, 0.6], [2, 2, 1]],
         simulatePressure: false,
         halfFitCaptureZoom: 1.75,
+        penNib: "chisel",
+        penInProgress: false,
+        penConstantWidth: false,
       }),
     );
     expect(roundTrip(scene).getElements()).toEqual(scene.getElements());

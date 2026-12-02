@@ -12,7 +12,7 @@
  * regardless of draft-vs-committed state, so the live preview is just this same in-progress `Scene`
  * element being redrawn on every `Scene.updateElement` call, no separate preview path needed.
  */
-import type { FreedrawElement, FreedrawPoint } from "../elements/freedraw-element";
+import type { FreedrawElement, FreedrawPoint, PenNib } from "../elements/freedraw-element";
 import { createFreedrawElement } from "../elements/freedraw-element";
 import { DEFAULT_SIMULATED_PRESSURE } from "../input/pointer-event-types";
 import { NoOpToolHandler } from "../input/tool-handler";
@@ -53,6 +53,8 @@ export interface FreedrawToolDeps {
   getConstantWidth?(): boolean;
   /** Read once at pen-down. An omitted zoom uses the original pen path. */
   getHalfFitCaptureZoom?(): number | undefined;
+  /** Read once at pen-down. Undefined selects the original pen. */
+  getPenNib?(): PenNib | undefined;
 }
 
 interface AbsoluteSample {
@@ -74,6 +76,7 @@ export class FreedrawTool extends NoOpToolHandler {
   /** Absolute scene-space samples for the in-progress stroke; re-based to element-relative coordinates on every sync. */
   private absolutePoints: AbsoluteSample[] = [];
   private elementId: string | null = null;
+  private namedPenConstantWidth: boolean | undefined;
 
   constructor(deps: FreedrawToolDeps) {
     super();
@@ -82,12 +85,17 @@ export class FreedrawTool extends NoOpToolHandler {
 
   /** The pressure to record for a sample — the device's own, or the neutral constant while the constant-width preference is on. See `getConstantWidth`. */
   private pressureFor(pressure?: number): number {
-    if (this.deps.getConstantWidth?.()) return DEFAULT_SIMULATED_PRESSURE;
+    if (this.namedPenConstantWidth ?? this.deps.getConstantWidth?.()) return DEFAULT_SIMULATED_PRESSURE;
     return pressure ?? DEFAULT_SIMULATED_PRESSURE;
   }
 
   override onGestureStart(point: Point, modifiers: ModifierKeys, pressure?: number, pointerType?: string): void {
-    const simulatePressure = this.deps.getConstantWidth?.() ? false : NO_REAL_PRESSURE_POINTER_TYPES.has(pointerType ?? "mouse");
+    const penNib = this.deps.highlighter ? undefined : this.deps.getPenNib?.();
+    const constantWidth = this.deps.getConstantWidth?.() ?? false;
+    this.namedPenConstantWidth = penNib ? constantWidth : undefined;
+    const lacksPressure = pressure === undefined && (penNib === "fountain" || penNib === "brush");
+    const uniformNib = penNib === "fineliner" || penNib === "chisel";
+    const simulatePressure = !constantWidth && !uniformNib && (lacksPressure || NO_REAL_PRESSURE_POINTER_TYPES.has(pointerType ?? "mouse"));
     const captureZoom = this.deps.highlighter ? undefined : this.deps.getHalfFitCaptureZoom?.();
     const firstSample: AbsoluteSample = { x: point.x, y: point.y, pressure: this.pressureFor(pressure) };
     this.absolutePoints = [firstSample];
@@ -102,6 +110,7 @@ export class FreedrawTool extends NoOpToolHandler {
       points: [[0, 0, firstSample.pressure]],
       simulatePressure,
       ...(captureZoom !== undefined && Number.isFinite(captureZoom) && captureZoom > 0 && { halfFitCaptureZoom: captureZoom }),
+      ...(penNib && { penNib, penInProgress: true, penConstantWidth: constantWidth }),
       highlighter: this.deps.highlighter ?? false,
       strokeColor: style.strokeColor,
       strokeWidth: style.strokeWidth,
@@ -123,7 +132,14 @@ export class FreedrawTool extends NoOpToolHandler {
       this.reset();
       return;
     }
-    this.absolutePoints.push({ x: point.x, y: point.y, pressure: this.pressureFor(pressure) });
+    const element = this.deps.scene.getElement(this.elementId);
+    const previousPressure = this.absolutePoints[this.absolutePoints.length - 1]?.pressure;
+    // Pointer-up pressure is normally zero because contact has ended. Keep the
+    // last contact value at the release position so deliberate stops stay round.
+    const releasePressure = element?.type === "freedraw" && element.penNib && pressure === 0
+      ? previousPressure
+      : pressure;
+    this.absolutePoints.push({ x: point.x, y: point.y, pressure: this.pressureFor(releasePressure) });
 
     // A tap with no movement at all still commits — as a single-point dot (see module doc) — rather
     // than the zero-size-discard rule the drag-shape tools use; a tap is a deliberate mark, not an
@@ -132,7 +148,7 @@ export class FreedrawTool extends NoOpToolHandler {
     if (bounds.width === 0 && bounds.height === 0) {
       this.commitDot();
     } else {
-      this.syncElement();
+      this.syncElement(true);
     }
 
     this.deps.history.endBatch(this.deps.scene.getElements());
@@ -172,11 +188,12 @@ export class FreedrawTool extends NoOpToolHandler {
       width: radius * 2,
       height: radius * 2,
       points: [[radius, radius, sample.pressure]],
+      ...(element.penNib && { penInProgress: false }),
     };
     this.deps.scene.updateElement(this.elementId, changes);
   }
 
-  private syncElement(): void {
+  private syncElement(complete = false): void {
     if (!this.elementId) return;
     const bounds = bboxOf(this.absolutePoints);
     const relativePoints: FreedrawPoint[] = this.absolutePoints.map((point) => [
@@ -188,12 +205,18 @@ export class FreedrawTool extends NoOpToolHandler {
     // member — `points`/`simulatePressure` are `FreedrawElement`-only, so a pre-typed
     // `Partial<FreedrawElement>` local is needed to pass them through; `Scene` itself just spreads
     // `changes`, so this is a type-level-only gap, not a runtime one (see `line-tool.ts`'s identical pattern).
-    const changes: Partial<FreedrawElement> = { ...bounds, points: relativePoints };
+    const element = this.deps.scene.getElement(this.elementId);
+    const changes: Partial<FreedrawElement> = {
+      ...bounds,
+      points: relativePoints,
+      ...(complete && element?.type === "freedraw" && element.penNib && { penInProgress: false }),
+    };
     this.deps.scene.updateElement(this.elementId, changes);
   }
 
   private reset(): void {
     this.absolutePoints = [];
     this.elementId = null;
+    this.namedPenConstantWidth = undefined;
   }
 }

@@ -5,7 +5,8 @@
  *
  * Three kinds of element mirror three different ways:
  *  - **Point geometry** (line, arrow, freedraw) mirrors exactly: every vertex is reflected within the
- *    element's own point bounds, so the drawn path really is its mirror image.
+ *    element's own point bounds, so the drawn path really is its mirror image. Chisel ink stores
+ *    its mirror on the element so the angled nib is reflected along with the path.
  *  - **Block arrows** swap the `direction` they point in — the same mirror, expressed in the one field
  *    that carries their orientation.
  *  - **Bounding-box shapes** have no mirrored variant of their outline to switch to, so one that is
@@ -76,6 +77,10 @@ function mirrorPoints(points: readonly StoredPoint[], axis: FlipAxis): StoredPoi
 
 /** The geometry changes specific to `element`'s type, on top of the position/angle mirror every element gets. */
 function typeSpecificChanges(element: AnyElement, axis: FlipAxis): ElementUpdate {
+  if (element.type === "freedraw" && element.penNib === "chisel" && !element.highlighter) {
+    // Reflect the finished nib as well as its centerline.
+    return { scale: toggleMirror(mirrorScaleOf(element), axis) };
+  }
   if (element.type === "line" || element.type === "arrow" || element.type === "freedraw") {
     return { points: mirrorPoints(element.points, axis) } as ElementUpdate;
   }

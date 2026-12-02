@@ -19,7 +19,8 @@ export interface PointerLikeEvent {
    * pen/stylus, a flat `0.5` for mouse/touch/anything that doesn't support it (matches the DOM
    * `PointerEvent.pressure` contract this field mirrors). Optional so callers/tests that don't care
    * about pressure (every gesture before the freehand tool) don't need to supply it; see
-   * `DEFAULT_SIMULATED_PRESSURE` below for the pipeline's fallback when omitted.
+   * `DEFAULT_SIMULATED_PRESSURE` below for the fallback when omitted on non-pen pointers. A pen's
+   * missing pressure remains undefined so the freehand tool can use simulated pressure.
    */
   pressure?: number;
   /**

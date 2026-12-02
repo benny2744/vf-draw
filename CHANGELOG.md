@@ -8,6 +8,7 @@ All notable changes to Deviva Draw are documented here. The format follows
 
 ### Added
 
+- Draw's **Pen type** control offers a round fineliner, fine fountain, soft brush, and angled chisel marker. Each new stroke remembers its nib for collaboration and export.
 - New pen strokes support half-strength path smoothing. Toggle **Smooth pen path** in Preferences to compare handwriting on the same board.
 
 ### Fixed
