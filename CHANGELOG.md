@@ -6,7 +6,13 @@ All notable changes to Deviva Draw are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- New pen strokes support half-strength path smoothing. Toggle **Smooth pen path** in Preferences to compare handwriting on the same board.
+
 ### Fixed
+
+- The drawing toolbar stays accessible when a table cell editor overlaps it. Switching tools commits the edited cell.
 
 - **The pen and highlighter stay armed after a stroke.** Both freehand tools shared the shape
   tools' commit handler, which hands control back to the select tool ("draw then adjust"). On a
