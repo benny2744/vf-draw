@@ -139,15 +139,19 @@ test("the laser pointer draws a fading red trail and leaves nothing on the canva
       return red;
     });
 
-  // The laser now lives in the More overflow menu (it's a specialty tool, off the main row).
-  await page.getByTestId("toolbar-more").click();
-  await page.getByTestId("more-laser-tool").click();
+  await page.getByTestId("toolbar-laser-tool").click();
   await page.mouse.move(300, 400);
   await page.mouse.down();
   for (let x = 320; x <= 700; x += 20) await page.mouse.move(x, 400);
   await page.mouse.up();
 
-  expect(await redPixels()).toBeGreaterThan(20); // the trail is visible right after drawing
+  await expect.poll(redPixels).toBeGreaterThan(300);
+  // When the trail has faded a stationary pointer remains visible until the tool changes.
+  await expect.poll(redPixels).toBeLessThan(200);
+  expect(await redPixels()).toBeGreaterThan(20);
+  await page.mouse.move(820, 450, { steps: 5 });
+  await expect.poll(redPixels).toBeGreaterThan(200);
+  await page.keyboard.press("v");
   await expect(page.getByTestId("top-bar-undo")).toBeDisabled(); // purely ephemeral — nothing added to the scene
   await expect.poll(redPixels, { timeout: 3000 }).toBe(0); // and it fades away completely
 });
@@ -158,7 +162,7 @@ test("the More overflow menu opens an icon grid of the secondary tools and close
   await page.getByTestId("toolbar-more").click();
   await expect(page.getByTestId("more-tools-popover")).toBeVisible();
   // It houses the extra shapes + specialty tools.
-  for (const id of ["more-triangle-tool", "more-hexagon-tool", "more-star-tool", "more-highlighter-tool", "more-frame-tool", "more-laser-tool", "more-lasso-tool"]) {
+  for (const id of ["more-triangle-tool", "more-hexagon-tool", "more-star-tool", "more-highlighter-tool", "more-frame-tool", "more-lasso-tool"]) {
     await expect(page.getByTestId(id)).toBeVisible();
   }
 
@@ -186,9 +190,12 @@ test("the highlighter (from More) commits a translucent stroke", async ({ page }
   for (let x = 300; x <= 480; x += 20) await page.mouse.move(x, 300);
   await page.mouse.up();
 
-  // A stroke element was committed (undoable) and control handed back to select.
+  // The highlighter stays armed in More until a primary tool takes over.
   await expect(page.getByTestId("top-bar-undo")).toBeEnabled();
-  await expect(page.getByTestId("toolbar-select-tool")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("toolbar-more")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("toolbar-laser-tool").click();
+  await expect(page.getByTestId("toolbar-more")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("toolbar-laser-tool")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a frame drags its contents with it", async ({ page }) => {

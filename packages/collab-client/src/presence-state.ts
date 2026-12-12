@@ -43,11 +43,18 @@ export const MAX_REACTION_EMOJI_LENGTH = 16;
 /** The reactions the UI offers. Not a validation whitelist — a peer may send any short string, and rendering it as text is safe — but it is what this client will ever send. */
 export const REACTION_EMOJIS = ["👍", "❤️", "😂", "🎉", "👏", "❓"] as const;
 
+/** A cursor in scene coordinates, optionally presented as a laser pointer. */
+export interface PresencePoint {
+  x: number;
+  y: number;
+  laser?: boolean;
+}
+
 /** The decrypted, still-untrusted wire shape of an inbound presence update. */
 export interface PresencePayload {
   name: string;
   color: string;
-  point: { x: number; y: number } | null;
+  point: PresencePoint | null;
   selectedElementIds: string[];
   viewport: PresenceViewport | null;
   /** Which page the peer is on (multi-page sessions) — absent/`undefined` from single-scene peers, which renderers treat as "every page". */
@@ -89,10 +96,11 @@ function isReaction(value: unknown): value is PresenceReaction {
   return typeof reaction.at === "number" && Number.isFinite(reaction.at);
 }
 
-function isPoint(value: unknown): value is { x: number; y: number } {
+function isPoint(value: unknown): value is PresencePoint {
   if (typeof value !== "object" || value === null) return false;
   const point = value as Record<string, unknown>;
-  return typeof point.x === "number" && typeof point.y === "number";
+  return typeof point.x === "number" && Number.isFinite(point.x) && typeof point.y === "number" && Number.isFinite(point.y)
+    && (point.laser === undefined || typeof point.laser === "boolean");
 }
 
 function isViewport(value: unknown): value is PresenceViewport {
@@ -166,7 +174,7 @@ export class PresenceStore {
 }
 
 /** Leading+trailing throttle for the local user's own outbound cursor updates — at most one call to `fn` per `intervalMs`, plus one final trailing call carrying the latest arguments so the last known position is never dropped. */
-export function throttle<Args extends unknown[]>(fn: (...args: Args) => void, intervalMs: number): (...args: Args) => void {
+export function throttle<Args extends unknown[]>(fn: (...args: Args) => void, intervalMs: number | (() => number)): (...args: Args) => void {
   let lastCallAt = 0;
   let trailingTimer: ReturnType<typeof setTimeout> | null = null;
   let trailingArgs: Args | null = null;
@@ -174,7 +182,11 @@ export function throttle<Args extends unknown[]>(fn: (...args: Args) => void, in
   return (...args: Args) => {
     const now = Date.now();
     const elapsed = now - lastCallAt;
-    if (elapsed >= intervalMs) {
+    const interval = typeof intervalMs === "number" ? intervalMs : intervalMs();
+    if (elapsed >= interval) {
+      if (trailingTimer !== null) clearTimeout(trailingTimer);
+      trailingTimer = null;
+      trailingArgs = null;
       lastCallAt = now;
       fn(...args);
       return;
@@ -185,6 +197,6 @@ export function throttle<Args extends unknown[]>(fn: (...args: Args) => void, in
       trailingTimer = null;
       lastCallAt = Date.now();
       if (trailingArgs) fn(...trailingArgs);
-    }, intervalMs - elapsed);
+    }, interval - elapsed);
   };
 }

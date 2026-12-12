@@ -14,6 +14,7 @@ import { expandToGroupMembers, screenToScene, selectionBoundsOf, topmostElementA
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 import { TouchGestureAdapter } from "../components/mobile/touch-gesture-adapter";
+import { LASER_TOOL_NAME } from "./tool-names";
 import type { CameraStore } from "./camera-store";
 import type { DevivaRuntime } from "./runtime-types";
 
@@ -51,6 +52,7 @@ export function useContextMenuTriggers(
 
     const handleContextMenu = (event: MouseEvent) => {
       event.preventDefault();
+      if (runtimeRef.current?.laserTool.isPointing() && "pointerType" in event && event.pointerType === "touch") return;
       const rect = container.getBoundingClientRect();
       openAt({ x: event.clientX - rect.left, y: event.clientY - rect.top });
     };
@@ -64,7 +66,9 @@ export function useContextMenuTriggers(
       // Read lazily off the runtime ref (same reason the ref exists — this hook attaches before the
       // runtime is built): the pipeline knows which touches are a resting palm around a pen stroke
       // or a finger mid-camera-pan, neither of which may pop the context menu.
-      shouldSuppressLongPress: (pointerId) => runtimeRef.current?.pipeline?.shouldSuppressTouchLongPress(pointerId) ?? false,
+      shouldSuppressLongPress: (pointerId) =>
+        runtimeRef.current?.toolStateMachine.getActiveToolName() === LASER_TOOL_NAME ||
+        (runtimeRef.current?.pipeline?.shouldSuppressTouchLongPress(pointerId) ?? false),
       // Touch double-tap routes into the same double-click-to-edit dispatch the desktop dblclick
       // uses (table cells, labels, standalone text) — iOS never synthesizes dblclick from taps.
       onDoubleTap: (clientPoint) => runtimeRef.current?.openDoubleClickEdit(clientPoint.x, clientPoint.y) ?? false,

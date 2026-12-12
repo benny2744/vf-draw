@@ -457,6 +457,7 @@ export const catalogEn = {
   "collab.error.joinFailed": "Couldn't join that session — the link may be invalid or expired.",
 
   "hint.select": "Drag to select an area, or click a shape. Hold Space to pan.",
+  "hint.laser": "Move the pointer or drag on touchscreens. The laser leaves no marks.",
   "hint.pan": "Drag to move the canvas.",
   "hint.rectangle": "Drag to draw a rectangle.",
   "hint.ellipse": "Drag to draw an ellipse.",

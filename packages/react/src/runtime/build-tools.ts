@@ -318,6 +318,7 @@ export function buildTools(
   // one of them — it simply stops receiving hovers, which would leave the last halo painted.
   toolStateMachine.subscribe(() => {
     const activeTool = toolStateMachine.getActiveToolName();
+    if (activeTool !== LASER_TOOL_NAME) laserTool.stop();
     if (activeTool !== ARROW_TOOL_NAME) arrowTool.clearBindingHighlight();
     if (activeTool === FREEDRAW_TOOL_NAME || activeTool === HIGHLIGHTER_TOOL_NAME) selectionState.clear();
   });

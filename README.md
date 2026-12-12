@@ -61,6 +61,11 @@ MIT license.
 - **Present from the board** — frames become slides, with per-frame presenter
   notes only you can see, emoji reactions and a raised hand from the audience,
   and a QR code so a phone joins the room without typing a link.
+- **Laser pointer** — select the toolbar icon or press **K**, then move the
+  mouse or drag a finger or stylus to point with a red dot and fading trail.
+  On phones, find it under **More tools**. Press **V** to return to Select.
+  People on the same page see the pointer when your room allows cursor sharing.
+  It leaves no marks in saved boards, exports, or undo history.
 - **End-to-end-encrypted share links** — share a read-only snapshot; the
   decryption key lives only in the URL fragment and never reaches the backend.
 - **Persistence & export** — local autosave, `.devivadraw` files, PNG (with the

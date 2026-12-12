@@ -48,6 +48,7 @@ export interface InteractiveLayerContext {
   strokeStyle: string | CanvasGradient | CanvasPattern;
   fillStyle: string | CanvasGradient | CanvasPattern;
   lineWidth: number;
+  lineCap?: CanvasLineCap;
   fillText?(text: string, x: number, y: number): void;
   font?: string;
   // Optional like `fillText`/`font`: this interface is deliberately the narrow slice of
@@ -66,6 +67,8 @@ export interface RemoteCursorOverlay {
   name: string;
   color: string;
   point: Point;
+  /** An active collaborator's ephemeral laser trail, in scene coordinates. */
+  laserTrail?: readonly LaserTrailPoint[];
 }
 
 export interface OverlayState {
@@ -104,7 +107,7 @@ const GAP_LABEL_OFFSET_PX = 9;
 const MARQUEE_FILL = "rgba(25, 113, 194, 0.08)";
 const REMOTE_CURSOR_SIZE_PX = 12;
 const LASER_COLOR_RGB = "255, 45, 45";
-const LASER_WIDTH_PX = 4;
+const LASER_WIDTH_PX = 5;
 
 /** `bounds`' corners rotated by `frame.angle` around `frame.pivot`, in scene space. Takes `bounds` separately from `frame` so the caller can pass the padded rect it paints. */
 function frameOutlineScene(frame: SelectionFrame, bounds: SceneRect): Point[] {
@@ -146,19 +149,19 @@ export class InteractiveLayer {
   }
 
   /**
-   * The laser trail as a chain of round-capped segments, each drawn at the fade opacity of its newer
-   * endpoint so the tail dissolves oldest-first. Opacity rides in the `rgba()` stroke color (this
-   * layer's context has no `globalAlpha`), and a solid dot marks the head (the current pointer spot).
+   * Draw the fading trail and head in screen pixels so the pointer stays legible at every zoom.
    */
   private drawLaserTrail(trail: readonly LaserTrailPoint[], camera: Camera): void {
     if (trail.length === 0) return;
     this.ctx.save();
     this.ctx.setLineDash([]);
-    this.ctx.lineWidth = LASER_WIDTH_PX;
+    this.ctx.lineCap = "round";
     for (let i = 1; i < trail.length; i += 1) {
       const from = sceneToScreen(trail[i - 1]!, camera);
       const to = sceneToScreen(trail[i]!, camera);
-      this.ctx.strokeStyle = `rgba(${LASER_COLOR_RGB}, ${trail[i]!.opacity})`;
+      const opacity = Math.max(0, Math.min(1, trail[i - 1]!.opacity));
+      this.ctx.lineWidth = Math.max(1, LASER_WIDTH_PX * opacity);
+      this.ctx.strokeStyle = `rgba(${LASER_COLOR_RGB}, ${opacity})`;
       this.ctx.beginPath();
       this.ctx.moveTo(from.x, from.y);
       this.ctx.lineTo(to.x, to.y);
@@ -166,10 +169,21 @@ export class InteractiveLayer {
     }
     const head = trail[trail.length - 1]!;
     const headScreen = sceneToScreen(head, camera);
-    this.ctx.fillStyle = `rgba(${LASER_COLOR_RGB}, ${head.opacity})`;
-    this.ctx.beginPath();
-    // A small round head; `arc` isn't in the minimal context surface, so approximate with a filled square-ish dot via fillRect.
-    this.ctx.fillRect(headScreen.x - LASER_WIDTH_PX / 2, headScreen.y - LASER_WIDTH_PX / 2, LASER_WIDTH_PX, LASER_WIDTH_PX);
+    const opacity = Math.max(0, Math.min(1, head.opacity));
+    const dot = (radius: number, color: string) => {
+      this.ctx.fillStyle = color;
+      if (this.ctx.arc) {
+        this.ctx.beginPath();
+        this.ctx.arc(headScreen.x, headScreen.y, radius, 0, Math.PI * 2);
+        this.ctx.fill();
+      } else {
+        this.ctx.fillRect(headScreen.x - radius, headScreen.y - radius, radius * 2, radius * 2);
+      }
+    };
+    dot(9, `rgba(${LASER_COLOR_RGB}, ${opacity * 0.18})`);
+    dot(5.5, `rgba(255, 255, 255, ${opacity * 0.9})`);
+    dot(4, `rgba(${LASER_COLOR_RGB}, ${opacity})`);
+    dot(1.5, `rgba(255, 235, 235, ${opacity})`);
     this.ctx.restore();
   }
 
@@ -184,12 +198,16 @@ export class InteractiveLayer {
       this.ctx.setLineDash([]);
       this.ctx.lineWidth = 1;
 
-      this.ctx.beginPath();
-      this.ctx.moveTo(screen.x, screen.y);
-      this.ctx.lineTo(screen.x, screen.y + REMOTE_CURSOR_SIZE_PX);
-      this.ctx.lineTo(screen.x + REMOTE_CURSOR_SIZE_PX * 0.7, screen.y + REMOTE_CURSOR_SIZE_PX * 0.7);
-      this.ctx.closePath();
-      this.ctx.fill();
+      if (cursor.laserTrail?.length) {
+        this.drawLaserTrail(cursor.laserTrail, camera);
+      } else {
+        this.ctx.beginPath();
+        this.ctx.moveTo(screen.x, screen.y);
+        this.ctx.lineTo(screen.x, screen.y + REMOTE_CURSOR_SIZE_PX);
+        this.ctx.lineTo(screen.x + REMOTE_CURSOR_SIZE_PX * 0.7, screen.y + REMOTE_CURSOR_SIZE_PX * 0.7);
+        this.ctx.closePath();
+        this.ctx.fill();
+      }
 
       if (this.ctx.fillText) {
         this.ctx.font = "11px system-ui, sans-serif";

@@ -1,5 +1,5 @@
 /** The fully-wired runtime `use-deviva-runtime.ts` builds once per mounted canvas — `ActionRuntime` plus the plumbing (pipeline, action registry, marquee/snap-guide readers) only the hook itself and `deviva-draw-app.tsx` need directly. */
-import type { LaserTrailPoint, PointerEventPipeline, Point, SceneRect, SnapGuide } from "@benny2744/engine";
+import type { LaserTool, LaserTrailPoint, PointerEventPipeline, Point, SceneRect, SnapGuide } from "@benny2744/engine";
 import type { ActionRegistry } from "../actions/action-registry";
 import type { ActionRuntime } from "../actions/action-types";
 
@@ -13,6 +13,7 @@ export interface DevivaRuntime extends ActionRuntime {
   /** Ids the eraser tool is previewing-to-delete this swipe (empty when idle) — the render loop dims these. */
   getPendingEraseIds(): ReadonlySet<string>;
   /** The laser pointer's live fading trail (empty when idle) — the interactive layer draws it each frame. */
+  laserTool: LaserTool;
   getLaserTrail(): readonly LaserTrailPoint[];
   /** The lasso tool's in-progress free-form loop (empty when idle) — the interactive layer draws it each frame. */
   getLassoPath(): readonly Point[];

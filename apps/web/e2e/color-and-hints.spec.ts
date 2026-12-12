@@ -78,8 +78,8 @@ test("while typing, the hint says how to finish instead of how to start", async 
   await expect(page.getByTestId("canvas-hint")).not.toContainText(/escape to finish/i);
 });
 
-test("a tool with no hint of its own shows no hint, rather than an empty line", async ({ page }) => {
-  await page.getByTestId("toolbar-more").click();
-  await page.getByTestId("more-laser-tool").click();
-  await expect(page.getByTestId("canvas-hint")).toHaveCount(0);
+test("the laser shortcut explains how to point without marking the board", async ({ page }) => {
+  await page.keyboard.press("k");
+  await expect(page.getByTestId("toolbar-laser-tool")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("canvas-hint")).toContainText(/leaves no marks/i);
 });

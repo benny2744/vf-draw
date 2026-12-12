@@ -25,7 +25,7 @@ import { flushCommentDeltas, flushElementDeltas, sendDocumentSnapshot, sendFullS
 import type { CollabPagesAdapter } from "./pages-adapter";
 import { PresenceBroadcaster } from "./presence-broadcaster";
 import { PresenceStore } from "./presence-state";
-import type { PresenceViewport } from "./presence-state";
+import type { PresencePoint, PresenceViewport } from "./presence-state";
 import { buildRoomUrl, buildRoomWebSocketUrl, parseRoomUrl, roleClaimedByToken } from "./room-url";
 import { randomVersionNonce } from "@benny2744/engine";
 import type { AnyElement, Scene } from "@benny2744/engine";
@@ -321,7 +321,7 @@ export class CollabSession {
   }
 
   /** Publishes the local user's live cursor position (scene coordinates); `null` when the pointer leaves the canvas. Throttled internally — safe to call on every `pointermove`. */
-  updateCursor(point: { x: number; y: number } | null): void {
+  updateCursor(point: PresencePoint | null): void {
     this.presenceBroadcaster.updateCursor(point);
   }
 

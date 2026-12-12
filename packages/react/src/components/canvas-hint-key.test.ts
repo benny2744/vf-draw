@@ -28,7 +28,7 @@ describe("canvasHintKey", () => {
   });
 
   it("stays silent for a tool with no hint of its own, rather than resolving to nothing", () => {
-    expect(canvasHintKey(state({ tool: "laser" }))).toBeNull();
+    expect(canvasHintKey(state({ tool: "unknown" }))).toBeNull();
   });
 
   it("returns keys the catalog actually holds", () => {

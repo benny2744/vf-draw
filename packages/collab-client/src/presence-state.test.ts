@@ -4,6 +4,13 @@ import { isPlausiblePresencePayload, MAX_REACTION_EMOJI_LENGTH, PresenceStore, t
 const VALID_PAYLOAD = { name: "Alice", color: "#ff0000", point: { x: 1, y: 2 }, selectedElementIds: ["a", "b"], viewport: null };
 
 describe("isPlausiblePresencePayload", () => {
+  it("accepts both legacy and laser cursor points and rejects malformed laser values", () => {
+    expect(isPlausiblePresencePayload({ ...VALID_PAYLOAD, point: { x: 1, y: 2 } })).toBe(true);
+    expect(isPlausiblePresencePayload({ ...VALID_PAYLOAD, point: { x: 1, y: 2, laser: true } })).toBe(true);
+    expect(isPlausiblePresencePayload({ ...VALID_PAYLOAD, point: { x: 1, y: 2, laser: false } })).toBe(true);
+    expect(isPlausiblePresencePayload({ ...VALID_PAYLOAD, point: { x: 1, y: 2, laser: "true" } })).toBe(false);
+    expect(isPlausiblePresencePayload({ ...VALID_PAYLOAD, point: { x: Infinity, y: 2, laser: true } })).toBe(false);
+  });
   it("accepts a well-formed payload, including a null point/viewport", () => {
     expect(isPlausiblePresencePayload(VALID_PAYLOAD)).toBe(true);
     expect(isPlausiblePresencePayload({ ...VALID_PAYLOAD, viewport: { x: 0, y: 0, zoom: 1 } })).toBe(true);

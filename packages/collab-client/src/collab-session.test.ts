@@ -129,7 +129,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 /** Polls `condition` until it's true or `timeoutMs` elapses — avoids brittle fixed-delay waits for the async encrypt/decrypt + debounce pipeline. */
-async function waitUntil(condition: () => boolean, timeoutMs = 2_000): Promise<void> {
+async function waitUntil(condition: () => boolean | undefined, timeoutMs = 2_000): Promise<void> {
   const start = Date.now();
   while (!condition()) {
     if (Date.now() - start > timeoutMs) throw new Error("waitUntil: timed out");
@@ -295,6 +295,13 @@ describe("CollabSession — end-to-end over an in-memory relay", () => {
 
     const [presence] = bob.presence.list();
     expect(presence).toMatchObject({ name: "Alice", point: { x: 42, y: 7 } });
+
+    alice.updateCursor({ x: 84, y: 14, laser: true });
+    await waitUntil(() => bob.presence.list()[0]?.point?.laser);
+    expect(bob.presence.list()[0]?.point).toEqual({ x: 84, y: 14, laser: true });
+    alice.updateCursor(null);
+    await waitUntil(() => bob.presence.list()[0]?.point === null);
+    expect(bobScene.getElements()).toHaveLength(0);
   });
 
   it("clears stale presence after an unexpected drop + reconnect (regression: presence must not survive a drop it never saw a peer-left for)", async () => {

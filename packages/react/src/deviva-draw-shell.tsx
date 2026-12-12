@@ -15,7 +15,7 @@
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { createCamera, deserializeMultiPageDocument } from "@benny2744/engine";
-import type { RemoteCursorOverlay } from "@benny2744/engine";
+import { RemoteCursors } from "./runtime/remote-cursors";
 import { restoreBrowserAutosaveDocument } from "./browser/scene-file-operations";
 import { useKeyboardInsetPx } from "./browser/visual-viewport-inset";
 import { PageStore } from "./pages/page-store";
@@ -177,7 +177,7 @@ export const DevivaDrawShell = forwardRef<DevivaDrawHandle, DevivaDrawProps>(fun
   // Joining with a viewer link is the third source of view-only. It is mirrored into local state (set
   // by an effect once `useCollabSession` has run, further down) rather than read from `collab` here,
   // because that hook needs `runtime.scene` and so cannot be called this early — the same call-order
-  // independence `remoteCursorsRef` exists for. The relay is the actual boundary; this only keeps the
+  // independence `remoteCursors` exists for. The relay is the actual boundary; this only keeps the
   // UI honest instead of letting a viewer draw into a void.
   const collabViewer = useToggleState(false);
   const collabAdmin = useToggleState(false);
@@ -227,13 +227,10 @@ export const DevivaDrawShell = forwardRef<DevivaDrawHandle, DevivaDrawProps>(fun
       presentationActive.value,
   );
 
-  // Read by the render loop every frame (see `start-render-loop.ts`'s `getRemoteCursors` doc); kept as
-  // a ref + a `useCallback([])`-stable getter, not a value derived from `useCollabSession`'s state
-  // directly, precisely so it can be handed to `useDevivaRuntime` below *before* `useCollabSession` is
-  // even called (that hook needs `runtime.scene`, which doesn't exist until after this call) without
-  // either hook depending on the other's call order.
-  const remoteCursorsRef = useRef<RemoteCursorOverlay[]>([]);
-  const getRemoteCursors = useCallback(() => remoteCursorsRef.current, []);
+  // The render loop needs a stable getter before the session exists. Presence updates
+  // feed this store later, independently of the frames that animate each trail.
+  const [remoteCursors] = useState(() => new RemoteCursors());
+  const getRemoteCursors = useCallback(() => remoteCursors.read(), [remoteCursors]);
 
   const { runtime, editSession, handle, autosaveStatus, getVersionScheduler, getVersionStore, getFileStore, collectUnusedFiles, repaint } = useDevivaRuntime({
     containerRef: canvasHostRef,
@@ -492,15 +489,11 @@ export const DevivaDrawShell = forwardRef<DevivaDrawHandle, DevivaDrawProps>(fun
   useEffect(() => {
     // Only cursors on the locally-active page reach the canvas — a peer's `pageId` is `undefined`
     // when they run a pre-pages build, which renders everywhere rather than nowhere.
-    const activePageId = pageStore.getActivePageId();
-    remoteCursorsRef.current = collab.peers
-      .filter((peer) => peer.pageId === undefined || peer.pageId === activePageId)
-      .filter((peer): peer is typeof peer & { point: { x: number; y: number } } => peer.point !== null)
-      .map((peer) => ({ id: peer.peerId, name: peer.name, color: peer.color, point: peer.point }));
+    remoteCursors.update(collab.peers, pageStore.getActivePageId());
     // `runtime` stands in for "the active page changed" — the runtime rebuilds on every page switch,
     // so this refilter runs then too, not only when the peer list itself changes.
-  }, [collab.peers, pageStore, runtime]);
-  useCollabCursorTracking({ containerRef: canvasHostRef, getCamera, onCursorMove: collab.updateCursor, active: collab.status === "connected" });
+  }, [collab.peers, pageStore, runtime, remoteCursors]);
+  useCollabCursorTracking({ containerRef: canvasHostRef, getCamera, laserTool: runtime?.laserTool, onCursorMove: collab.updateCursor, active: collab.status === "connected" });
 
   // Follow mode's two halves: publish this client's view for peers who follow it, and drive the local
   // camera from whoever this client follows. Any local camera gesture breaks the follow (`onBreak`) —

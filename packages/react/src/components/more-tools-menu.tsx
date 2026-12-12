@@ -1,6 +1,6 @@
 /**
  * The toolbar's "More tools" overflow: a button that opens a compact icon-grid popover of the
- * secondary/less-frequent tools (extra shapes, highlighter, laser, lasso, frame), keeping the main
+ * secondary/less-frequent tools (extra shapes, highlighter, lasso, frame), keeping the main
  * toolbar row uncluttered — the same pattern tldraw's `⌄` expander and Excalidraw's `⋯` menu use.
  * Reads/writes through the shared `ActionRegistry` exactly like `toolbar.tsx`, so these tools share the
  * command palette and keyboard shortcuts with the primary ones. Picking a tool runs its action and
@@ -32,7 +32,6 @@ export const MORE_TOOL_IDS: readonly string[] = [
   "bucket-fill-tool",
   "frame-tool",
   "table-tool",
-  "laser-tool",
   "lasso-tool",
   "comment-tool",
 ];

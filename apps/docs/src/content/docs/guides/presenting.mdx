@@ -138,9 +138,13 @@ visible.
 
 ## Laser pointer
 
-The laser tool lives in the toolbar's overflow menu. Its trail is pure
-overlay - it draws on the interactive layer and fades - so it creates no
-elements, takes no history step, and appears in no export or saved document.
+Select **Laser pointer** on the toolbar or press <kbd>K</kbd>. On phones,
+open **More tools**. Move the mouse or drag a finger or stylus to point.
+The red dot stays visible while you hold still and the trail fades behind it.
+Press <kbd>V</kbd> to return to Select in the editor.
+
+People on the same page can see the pointer when your room allows cursor
+sharing. Pointing leaves undo history, saved boards, and exports unchanged.
 
 ## In an embed
 
@@ -149,6 +153,7 @@ ordinary registered actions, so a host with its own chrome can dispatch them
 through the [imperative handle](/guides/react-component/#the-imperative-handle):
 
 ```tsx
+ref.current.runAction("laser-tool");
 ref.current.runAction("present");
 ref.current.runAction("toggle-zen-mode");
 ```

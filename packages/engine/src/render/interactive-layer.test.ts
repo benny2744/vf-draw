@@ -127,6 +127,54 @@ describe("InteractiveLayer.render — remote cursors", () => {
     new InteractiveLayer(ctx).render(overlay, createCamera());
     expect(ctx.fill).not.toHaveBeenCalled();
   });
+
+  it("draws separate laser trails for peers, preserves their labels, and omits their triangles", () => {
+    const ctx = { ...fakeContext(), arc: vi.fn(), fillText: vi.fn() };
+    const laserTrail = (x: number) => [{ x, y: 2, opacity: 0.5 }, { x: x + 2, y: 2, opacity: 1 }];
+    new InteractiveLayer(ctx).render({
+      ...EMPTY_OVERLAY,
+      remoteCursors: [
+        { id: "a", name: "Alice", color: "red", point: { x: 3, y: 2 }, laserTrail: laserTrail(1) },
+        { id: "b", name: "Bob", color: "blue", point: { x: 102, y: 2 }, laserTrail: laserTrail(100) },
+      ],
+    }, createCamera());
+    expect(ctx.stroke).toHaveBeenCalledTimes(2);
+    expect(ctx.moveTo).toHaveBeenNthCalledWith(1, 1, 2);
+    expect(ctx.lineTo).toHaveBeenNthCalledWith(1, 3, 2);
+    expect(ctx.moveTo).toHaveBeenNthCalledWith(2, 100, 2);
+    expect(ctx.lineTo).toHaveBeenNthCalledWith(2, 102, 2);
+    expect(ctx.closePath).not.toHaveBeenCalled();
+    expect(ctx.fillText).toHaveBeenCalledWith("Alice", 17, 14);
+    expect(ctx.fillText).toHaveBeenCalledWith("Bob", 116, 14);
+  });
+});
+
+describe("InteractiveLayer.render — laser pointer", () => {
+  it("draws a round head in screen pixels with a fading, round-capped trail", () => {
+    const ctx = { ...fakeContext(), arc: vi.fn(), lineCap: "butt" as CanvasLineCap };
+    const strokes: { width: number; color: string | CanvasGradient | CanvasPattern; cap: CanvasLineCap }[] = [];
+    ctx.stroke = vi.fn(() => strokes.push({ width: ctx.lineWidth, color: ctx.strokeStyle, cap: ctx.lineCap }));
+    new InteractiveLayer(ctx).render({
+      ...EMPTY_OVERLAY,
+      laserTrail: [
+        { x: 1, y: 1, opacity: 0.1 },
+        { x: 2, y: 2, opacity: 0.4 },
+        { x: 3, y: 3, opacity: 1 },
+      ],
+    }, createCamera({ zoom: 2 }));
+    expect(strokes).toHaveLength(2);
+    expect(strokes[0]!.width).toBeLessThan(strokes[1]!.width);
+    expect(strokes[0]!.color).toBe("rgba(255, 45, 45, 0.1)");
+    expect(strokes[1]!.cap).toBe("round");
+    expect(ctx.arc).toHaveBeenCalledWith(6, 6, 5.5, 0, Math.PI * 2);
+    expect(ctx.arc).toHaveBeenCalledWith(6, 6, 4, 0, Math.PI * 2);
+  });
+
+  it("renders the head with the minimal context when arc is unavailable", () => {
+    const ctx = fakeContext();
+    expect(() => new InteractiveLayer(ctx).render({ ...EMPTY_OVERLAY, laserTrail: [{ x: 4, y: 6, opacity: 1 }] }, createCamera())).not.toThrow();
+    expect(ctx.fillRect).toHaveBeenCalled();
+  });
 });
 
 describe("InteractiveLayer gap guides", () => {

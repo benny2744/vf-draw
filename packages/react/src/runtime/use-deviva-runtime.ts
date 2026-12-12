@@ -582,6 +582,8 @@ export function useDevivaRuntime(options: UseDevivaRuntimeOptions): UseDevivaRun
       }),
     );
 
+    // A stationary scene point can move away from the hidden system cursor during a camera change.
+    const unsubscribeLaser = cameraStore.subscribe(() => builtRuntime.laserTool.stop());
     const stopRenderLoop = startRenderLoop({
       stage,
       scene,
@@ -628,6 +630,7 @@ export function useDevivaRuntime(options: UseDevivaRuntimeOptions): UseDevivaRun
 
     return () => {
       fontsCancelled = true;
+      unsubscribeLaser();
       stopRenderLoop();
       if (debounceTimer !== null) clearTimeout(debounceTimer);
       unsubscribeOnChange();

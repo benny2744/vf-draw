@@ -8,7 +8,7 @@
  * moving.
  */
 import { sendPresenceUpdate } from "./outbound-sync";
-import type { PresencePayload, PresenceReaction, PresenceViewport } from "./presence-state";
+import type { PresencePayload, PresencePoint, PresenceReaction, PresenceViewport } from "./presence-state";
 import { MAX_REACTION_EMOJI_LENGTH, throttle } from "./presence-state";
 
 export interface PresenceSendDeps {
@@ -25,7 +25,7 @@ export interface PresenceBroadcasterOptions {
 }
 
 export class PresenceBroadcaster {
-  private lastPoint: { x: number; y: number } | null = null;
+  private lastPoint: PresencePoint | null = null;
   private lastSelectedElementIds: string[] = [];
   private lastViewport: PresenceViewport | null = null;
   private lastPageId: string | null = null;
@@ -33,18 +33,21 @@ export class PresenceBroadcaster {
   private pendingReaction: PresenceReaction | null = null;
   /** Sticky, unlike a reaction — it rides every broadcast until lowered, so a peer joining mid-session still sees the hand. */
   private handRaised = false;
-  private readonly throttledSend: (point: { x: number; y: number } | null) => void;
+  private readonly throttledSend: () => void;
 
   constructor(private readonly options: PresenceBroadcasterOptions) {
-    this.throttledSend = throttle((point) => {
-      this.lastPoint = point;
-      void this.send(point);
-    }, options.throttleMs);
+    // Both relays allow 600 frames/minute. Sustained pointing uses at most 480, leaving
+    // room for snapshots and other activity. Ordinary cursors keep their existing cadence.
+    this.throttledSend = throttle(
+      () => void this.send(this.lastPoint),
+      () => this.lastPoint?.laser ? Math.max(125, options.throttleMs) : options.throttleMs,
+    );
   }
 
   /** Publishes the local user's live cursor position; throttled internally — safe to call on every `pointermove`. */
-  updateCursor(point: { x: number; y: number } | null): void {
-    this.throttledSend(point);
+  updateCursor(point: PresencePoint | null): void {
+    this.lastPoint = point;
+    this.throttledSend();
   }
 
   /** Updates the locally-tracked selection that rides along with the next throttled cursor broadcast — piggybacks on that throttle rather than running a second independent one. */
@@ -64,13 +67,15 @@ export class PresenceBroadcaster {
   setLocalViewport(viewport: PresenceViewport | null): void {
     if (sameViewport(this.lastViewport, viewport)) return;
     this.lastViewport = viewport;
-    this.throttledSend(this.lastPoint);
+    this.throttledSend();
   }
 
   /** Which page the local user is looking at — rides with the next broadcast so peers can keep foreign-page cursors off their canvas. `null` in single-scene sessions (the field is simply absent on the wire). */
   setLocalPage(pageId: string | null): void {
     if (this.lastPageId === pageId) return;
     this.lastPageId = pageId;
+    // A point belongs to the old page, including any pending throttled point.
+    this.lastPoint = null;
     // A page switch should be visible promptly (the peer's cursor must vanish from the old page), so it republishes rather than waiting for the next pointer move.
     void this.send(this.lastPoint);
   }
@@ -113,7 +118,7 @@ export class PresenceBroadcaster {
     this.handRaised = false;
   }
 
-  private async send(point: { x: number; y: number } | null): Promise<void> {
+  private async send(point: PresencePoint | null): Promise<void> {
     const sendDeps = this.options.getSendDeps();
     // Nothing to send to right now — and crucially, a pending reaction is NOT consumed here: it waits
     // for a send that can actually reach someone rather than being silently thrown away.

@@ -20,7 +20,7 @@ import { buildTools } from "./build-tools";
 import type { BuiltTools } from "./build-tools";
 import { attachDoubleClickToEditListener, openEditAtClientPoint } from "./double-click-edit";
 import { shouldSuppressGlobalShortcuts } from "./should-suppress-global-shortcuts";
-import { PAN_TOOL_NAME, resolveTouchDrawPolicy, SELECT_TOOL_NAME, TEXT_TOOL_NAME } from "./tool-names";
+import { LASER_TOOL_NAME, PAN_TOOL_NAME, resolveTouchDrawPolicy, SELECT_TOOL_NAME, TEXT_TOOL_NAME } from "./tool-names";
 import type { DevivaRuntime } from "./runtime-types";
 
 export interface BuildRuntimeOptions {
@@ -97,6 +97,7 @@ export function buildRuntime(options: BuildRuntimeOptions): DevivaRuntime {
     getMarqueeRect: () => tools.selectionTool.getMarqueeRect(),
     getSnapGuides: () => tools.selectionTool.getSnapGuides(),
     getPendingEraseIds: () => tools.eraserTool.getPendingEraseIds(),
+    laserTool: tools.laserTool,
     getLaserTrail: () => tools.laserTool.getTrail(),
     getLassoPath: () => tools.lassoTool.getPath(),
     // Either tool can be offering a bind target: the arrow tool while drawing, the select tool while
@@ -113,6 +114,7 @@ export function buildRuntime(options: BuildRuntimeOptions): DevivaRuntime {
       if (active !== PAN_TOOL_NAME && runtime.pipeline?.isSpacePanPrimed()) return "grab";
       if (active === PAN_TOOL_NAME) return machine.isGestureInProgress() ? "grabbing" : "grab";
       if (active === SELECT_TOOL_NAME) return tools.selectionTool.getCursor();
+      if (active === LASER_TOOL_NAME && tools.laserTool.isPointing()) return "none";
       if (active === TEXT_TOOL_NAME) return "text";
       return "crosshair";
     },
@@ -159,7 +161,12 @@ export function buildRuntime(options: BuildRuntimeOptions): DevivaRuntime {
   const detachDoubleClick = attachDoubleClickToEditListener(doubleClickEditOptions);
   runtime.openDoubleClickEdit = (clientX, clientY) => openEditAtClientPoint(doubleClickEditOptions, clientX, clientY);
 
+  const stopLaser = () => tools.laserTool.stop();
+  container.addEventListener("pointerleave", stopLaser);
+  window.addEventListener("blur", stopLaser);
   runtime.dispose = () => {
+    container.removeEventListener("pointerleave", stopLaser);
+    window.removeEventListener("blur", stopLaser);
     detachDoubleClick();
     tools.disposeHooks();
     pipeline.detach();

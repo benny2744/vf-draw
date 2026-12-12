@@ -457,6 +457,7 @@ export const catalogVi: Record<TranslationKey, string> = {
   "collab.error.joinFailed": "Không thể tham gia phiên này — liên kết có thể không hợp lệ hoặc đã hết hạn.",
 
   "hint.select": "Kéo để chọn một vùng, hoặc nhấp vào một hình. Giữ Space để di chuyển canvas.",
+  "hint.laser": "Di chuyển con trỏ hoặc kéo trên màn hình cảm ứng. Tia laser không để lại nét vẽ.",
   "hint.pan": "Kéo để di chuyển canvas.",
   "hint.rectangle": "Kéo để vẽ hình chữ nhật.",
   "hint.ellipse": "Kéo để vẽ hình elip.",

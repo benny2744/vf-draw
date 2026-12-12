@@ -15,7 +15,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adoptRoomPages, CollabSession, createPageStoreCollabAdapter } from "@benny2744/collab-client";
-import type { CollabConnectionStatus, CollabPagesAdapter, CollabRole, GiveUpReason, MintedRoom, PresenceViewport, RemotePeerPresence } from "@benny2744/collab-client";
+import type { CollabConnectionStatus, CollabPagesAdapter, CollabRole, GiveUpReason, MintedRoom, PresencePoint, PresenceViewport, RemotePeerPresence } from "@benny2744/collab-client";
 import type { Scene } from "@benny2744/engine";
 import { randomGuestColor, randomGuestName } from "./random-collab-identity";
 import type { PageStore } from "../pages/page-store";
@@ -91,7 +91,7 @@ export interface UseCollabSessionResult {
   joinSession(url: string): Promise<void>;
   leaveSession(): void;
   /** Publishes the local user's cursor position (scene coordinates); throttled internally by `CollabSession`. A no-op while no session is connected. */
-  updateCursor(point: { x: number; y: number } | null): void;
+  updateCursor(point: PresencePoint | null): void;
   /** Sends a one-shot emoji reaction to every peer. Lossy by design and never retried — a no-op while no session is connected. */
   sendReaction(emoji: string): void;
   /** Raises or lowers the local user's hand for every peer. Sticky until changed or the session ends. */
@@ -303,7 +303,7 @@ export function useCollabSession(options: UseCollabSessionOptions): UseCollabSes
     setError(null);
   }, []);
 
-  const updateCursor = useCallback((point: { x: number; y: number } | null) => {
+  const updateCursor = useCallback((point: PresencePoint | null) => {
     sessionRef.current?.updateCursor(point);
   }, []);
 

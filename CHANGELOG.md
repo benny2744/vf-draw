@@ -8,6 +8,7 @@ All notable changes to Deviva Draw are documented here. The format follows
 
 ### Added
 
+- **Laser pointer** is on the toolbar (shortcut **K**). Hover or drag to show a red dot with a fading trail to collaborators on the same page. Pointing leaves the board and undo history unchanged.
 - Draw's **Pen type** control offers an angled chisel marker by default, plus the original pen, a round fineliner, and a fine fountain. Each new stroke remembers its nib for collaboration and export.
 - New pen strokes support half-strength path smoothing. Toggle **Smooth pen path** in Preferences to compare handwriting on the same board.
 
