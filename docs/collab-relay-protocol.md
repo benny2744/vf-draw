@@ -44,6 +44,11 @@ Five types are routable. The relay knows nothing about them beyond the string:
 Two types are emitted *by* the relay and never accepted from a connection: `peer-joined` and
 `peer-left`, each `{type, peerId}`.
 
+The encrypted `presence` payload can include `point: { x, y, laser: true }`. Only the head travels
+over the wire. Each view uses its own clock to animate the trailing 600 ms of movement. A stationary
+head stays bright until the sender clears it with `point: null`. A page change drops the old trail
+immediately, as does a peer leaving. A laser never enters the saved document or undo history.
+
 `peerId` and `senderRole` are assigned by the relay, never client-supplied. Every broadcast frame is
 re-stamped with the sender's `peerId` and `senderRole` (`"admin"`, `"editor"`, or `"viewer"`,
 overwriting any peer-supplied values). Clients treat a frame with no `senderRole` as `admin`, so
@@ -243,6 +248,10 @@ A hidden element's tombstone never shares its version+nonce with the admin-side 
 tombstone takes `max(live version, previous tombstone) + 1` with a fresh nonce, and the reveal bump
 is forced past the highest tombstone sent, so hide and reveal are strictly ordered and can never
 resolve by arrival order on receivers.
+
+The sender tracks pending hides and sent tombstone versions per page and element. After encryption
+it checks that the element and hide are still current. An edit during encryption keeps the hide
+pending for the next send. A reveal retires the pending hide, even if another hide follows quickly.
 
 A non-admin element delta that an admin refuses is not left in place. If the admin has no local
 copy (a new stroke on a locked layer), the admin tombstones it and sends that deletion, so the

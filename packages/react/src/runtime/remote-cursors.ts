@@ -1,15 +1,15 @@
-import { LaserTool } from "@benny2744/engine";
+import { LaserTrail } from "@benny2744/engine";
 import type { RemoteCursorOverlay } from "@benny2744/engine";
 import type { RemotePeerPresence } from "@benny2744/collab-client";
 
 /** Sample incoming points once per presence change, then animate them at the local frame rate. */
 export class RemoteCursors {
-  private lasers = new Map<string, LaserTool>();
+  private lasers = new Map<string, LaserTrail>();
   private cursors: RemoteCursorOverlay[] = [];
   private pageId?: string;
 
   update(peers: readonly RemotePeerPresence[], pageId: string): void {
-    const next = new Map<string, LaserTool>();
+    const next = new Map<string, LaserTrail>();
     this.cursors = [];
     for (const { peerId: id, name, color, point, pageId: page, idle } of peers) {
       if (page !== undefined && page !== pageId) continue;
@@ -19,7 +19,7 @@ export class RemoteCursors {
         // Let that point fade, but never keep it across page changes or disconnects.
         if (previous) {
           previous.stop();
-          const head = previous.getTrail().at(-1);
+          const head = previous.read().at(-1);
           if (head) {
             next.set(id, previous);
             this.cursors.push({ id, name: "", color, point: head });
@@ -29,8 +29,8 @@ export class RemoteCursors {
       }
       if (point.laser) {
         if (idle) continue;
-        const laser = previous ?? new LaserTool();
-        laser.onHover(point);
+        const laser = previous ?? new LaserTrail();
+        laser.add(point);
         next.set(id, laser);
       }
       this.cursors.push({ id, name, color, point });
@@ -44,7 +44,7 @@ export class RemoteCursors {
     return this.cursors.flatMap((cursor) => {
       const laser = this.lasers.get(cursor.id);
       if (!laser) return [cursor];
-      const laserTrail = laser.getTrail();
+      const laserTrail = laser.read();
       return laserTrail.length ? [{ ...cursor, laserTrail }] : [];
     });
   }

@@ -405,6 +405,7 @@ export { sequenceToElements } from "./mermaid/sequence-to-elements";
 
 export type { LaserToolDeps, LaserTrailPoint } from "./tools/laser-tool";
 export { LaserTool, LASER_FADE_MS } from "./tools/laser-tool";
+export { LaserTrail } from "./tools/laser-trail";
 export type { LassoToolDeps } from "./tools/lasso-tool";
 export { LassoTool } from "./tools/lasso-tool";
 export type { TableToolDeps } from "./tools/table-tool";

@@ -1,8 +1,21 @@
 # Deviva Draw
 
-This is a standalone copy of [nhtera/DevivaDraw](https://github.com/nhtera/DevivaDraw), kept so ModChat can carry changes that are not upstream yet. The MIT license and the original copyright stay in place. `main` can be updated from that repository. `modchat` is the branch ModChat installs, published as `@benny2744/engine`, `@benny2744/react`, and `@benny2744/collab-client`. `@deviva-draw/mcp` and the apps are not published from this copy.
+This is a standalone copy of [nhtera/DevivaDraw](https://github.com/nhtera/DevivaDraw), kept so ModChat can carry changes that are not upstream yet. The MIT license and the original copyright stay in place. `main` can be updated from that repository. `modchat` is the branch ModChat installs, packaged as `@benny2744/engine`, `@benny2744/react`, and `@benny2744/collab-client`. `@deviva-draw/mcp` and the apps are not published from this copy.
 
-After merging `upstream/main` into `modchat`, run `node scripts/apply-fork-names.mjs`, then the typecheck, lint, and test gate. Bump the `-modchat.N` versions, publish the three packages, and point ModChat at the new versions.
+### Local ClassChat SDK release
+
+After merging `upstream/main` into `modchat`, run `node scripts/apply-fork-names.mjs`. Give changed packages and their dependents fresh `-modchat.N` versions. From a clean checkout with dependencies installed, run:
+
+```sh
+pnpm --filter "@benny2744/*" typecheck
+pnpm --filter "@benny2744/*" lint
+pnpm --filter "@benny2744/*" test
+pnpm sdk:pack
+```
+
+The last command builds the engine, collaboration client and React bindings in order. It checks the packed JavaScript and declaration entry points and verifies the exact dependency versions inside each archive. It writes the three tarballs and a SHA-512 manifest (`sdk.json`) under `dist/sdk/`. Pass a fresh directory to `pnpm sdk:pack` to choose another destination. Use the files named in that manifest together. No upload or registry publication occurs.
+
+ClassChat consumes this set locally. Its server keeps its own engine version for importing saved documents. See the ClassChat development guide for the frozen-install check.
 
 [![@benny2744/engine](https://img.shields.io/npm/v/@benny2744/engine?label=%40benny2744%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@benny2744/engine)
 [![@benny2744/react](https://img.shields.io/npm/v/@benny2744/react?label=%40benny2744%2Freact&color=cb3837&logo=npm)](https://www.npmjs.com/package/@benny2744/react)

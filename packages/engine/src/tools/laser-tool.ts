@@ -2,31 +2,22 @@
 import { NoOpToolHandler } from "../input/tool-handler";
 import type { ModifierKeys } from "../input/tool-handler";
 import type { Point } from "../render/camera";
-
-export const LASER_FADE_MS = 600;
-const MAX_SAMPLES = 128;
-
-interface TimedPoint extends Point {
-  t: number;
-}
-
-export interface LaserTrailPoint extends Point {
-  opacity: number;
-}
+import { LaserTrail } from "./laser-trail";
+import type { LaserTrailPoint } from "./laser-trail";
+export { LASER_FADE_MS } from "./laser-trail";
+export type { LaserTrailPoint } from "./laser-trail";
 
 export interface LaserToolDeps {
   now?: () => number;
 }
 
 export class LaserTool extends NoOpToolHandler {
-  private readonly now: () => number;
-  private points: TimedPoint[] = [];
-  private active = false;
+  private readonly trail: LaserTrail;
   private readonly listeners = new Set<(point: Point | null) => void>();
 
   constructor(deps: LaserToolDeps = {}) {
     super();
-    this.now = deps.now ?? Date.now;
+    this.trail = new LaserTrail(deps.now);
   }
 
   /** Publish just the head. Peers animate their own trails using local clocks. */
@@ -58,39 +49,21 @@ export class LaserTool extends NoOpToolHandler {
   }
 
   stop(): void {
-    if (!this.active) return;
-    this.active = false;
-    this.points.at(-1)!.t = this.now();
+    if (!this.trail.stop()) return;
     for (const listener of this.listeners) listener(null);
   }
 
   isPointing(): boolean {
-    return this.active;
+    return this.trail.isActive();
   }
 
   /** The head stays bright while pointing, even after the entire tail has dissolved. */
   getTrail(): LaserTrailPoint[] {
-    if (!this.points.length) return [];
-    const now = this.now();
-    const head = this.points.at(-1);
-    this.points = this.points.filter((p) => (this.active && p === head) || now - p.t < LASER_FADE_MS);
-    return this.points.map((p) => ({
-      x: p.x,
-      y: p.y,
-      opacity: this.active && p === head ? 1 : 1 - (now - p.t) / LASER_FADE_MS,
-    }));
+    return this.trail.read();
   }
 
   private addPoint({ x, y }: Point): void {
-    // Never draw a connecting line across a pointer exit or two distinct touches.
-    if (!this.active) this.points = [];
-    const previous = this.points.at(-1);
-    if (previous?.x === x && previous.y === y) return;
-    const t = this.now();
-    if (previous) previous.t = t;
-    this.points.push({ x, y, t });
-    if (this.points.length > MAX_SAMPLES) this.points.shift();
-    this.active = true;
+    if (!this.trail.add({ x, y })) return;
     for (const listener of this.listeners) listener({ x, y });
   }
 }
