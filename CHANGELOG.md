@@ -10,6 +10,8 @@ All notable changes to Deviva Draw are documented here. The format follows
 
 - `pnpm sdk:pack` builds the three ClassChat packages together, checks their packed exports and exact internal dependencies, and records SHA-512 hashes.
 - **Laser pointer** is on the toolbar (shortcut **K**). Hover or drag to show a red dot with a fading trail to collaborators on the same page. Pointing leaves the board and undo history unchanged.
+- `DevivaDraw` accepts `lockedFollowPeerId` for host-selected locked camera following across pages, including a null waiting state.
+
 - Draw's **Pen type** control offers an angled chisel marker by default, plus the original pen, a round fineliner, and a fine fountain. Each new stroke remembers its nib for collaboration and export.
 - New pen strokes support half-strength path smoothing. Toggle **Smooth pen path** in Preferences to compare handwriting on the same board.
 

@@ -37,6 +37,8 @@ export interface DevivaDrawProps {
    * Omit for the manual Follow button.
    */
   autoFollow?: "sole-peer" | "locked";
+  /** With locked follow, pin a relay peer ID; null waits without falling back, and undefined retains sole-peer selection. */
+  lockedFollowPeerId?: string | null;
   /**
    * Private mode for a collaborative board: non-admins can only add new elements (pre-existing
    * content acts admin-locked), and on admins turning it off releases held student work to everyone.

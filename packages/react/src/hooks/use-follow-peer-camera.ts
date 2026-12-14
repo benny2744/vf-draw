@@ -92,11 +92,13 @@ export interface UseFollowPeerCameraOptions {
   viewport: PresenceViewport | null;
   /** Called when a camera change this hook did not author is observed — the user has taken over, so following must stop. */
   onBreak(): void;
+  /** Recheck page alignment at effect time, since the page can change after render. */
+  canApply?(): boolean;
 }
 
 /** Drives the local camera from a followed peer's viewport, and reports the moment the user moves it themselves. */
 export function useFollowPeerCamera(options: UseFollowPeerCameraOptions): void {
-  const { cameraStore, getViewportSize, viewport, onBreak } = options;
+  const { cameraStore, getViewportSize, viewport, onBreak, canApply } = options;
   // The exact camera object this hook last wrote. Compared by value, not identity: `setCamera` ignores
   // a write that changes nothing, so an identity check would miss the no-op case entirely.
   const writtenRef = useRef<Camera | null>(null);
@@ -114,12 +116,12 @@ export function useFollowPeerCamera(options: UseFollowPeerCameraOptions): void {
   }, [cameraStore, following, onBreak]);
 
   useEffect(() => {
-    if (!viewport) return;
+    if (!viewport || (canApply && !canApply())) return;
     const target = viewportToCamera(viewport, getViewportSize());
     if (!target) return;
     // Recorded BEFORE the write: `setCamera` notifies synchronously, so the break-detection listener
     // above runs inside this call and must already see this camera as authored.
     writtenRef.current = target;
     cameraStore.setCamera(target);
-  }, [cameraStore, getViewportSize, viewport]);
+  }, [cameraStore, getViewportSize, viewport, canApply]);
 }

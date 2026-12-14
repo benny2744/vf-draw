@@ -156,3 +156,7 @@ function App() {
 ## License
 
 MIT
+
+### Host-selected locked follow
+
+Pass `autoFollow="locked"` and `lockedFollowPeerId={peerId}` to follow a specific relay peer, even when other peers are present. Pass `null` while there is no live leader to keep the last view without selecting a different peer; omit the prop to retain locked sole-peer selection. When the target advertises a page, the viewer waits for that page to arrive before switching and applying its viewport. The host is responsible for selecting the peer and managing leadership changes.

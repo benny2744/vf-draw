@@ -29,6 +29,8 @@ import { useCollabSession } from "./hooks/use-collab-session";
 import { useLanHosting } from "./hooks/use-lan-hosting";
 import { useFollowPeerCamera, usePublishLocalViewport, viewportToCamera } from "./hooks/use-follow-peer-camera";
 import { soleFollowablePeerId } from "./runtime/sole-followable-peer";
+import { managedFollowState } from "./runtime/managed-follow";
+import { usePagesVersion } from "./runtime/use-live-version";
 import { TextEditorOverlay } from "./components/text-editor-overlay";
 import { CanvasHint } from "./components/canvas-hint";
 import { EmptyStateOverlay } from "./components/empty-state-overlay";
@@ -93,7 +95,7 @@ import type { ImageInsertOutcome } from "./browser/image-insert-outcome";
 import type { DevivaDrawProps } from "./deviva-draw-app-types";
 
 export const DevivaDrawShell = forwardRef<DevivaDrawHandle, DevivaDrawProps>(function DevivaDrawShell(props, ref) {
-  const { initialData, persistenceKey, onChange, className, style, initialViewOnly, shareApiBaseUrl, initialRoomUrl, autoFollow, privateMode, fileOperations, onDocumentStateChange, lanHost, confirmDiscardChanges } = props;
+  const { initialData, persistenceKey, onChange, className, style, initialViewOnly, shareApiBaseUrl, initialRoomUrl, autoFollow, lockedFollowPeerId, privateMode, fileOperations, onDocumentStateChange, lanHost, confirmDiscardChanges } = props;
   const [handlePrivateMode, setHandlePrivateMode] = useState(false);
   useEffect(() => {
     if (privateMode !== undefined) setHandlePrivateMode(privateMode);
@@ -501,13 +503,23 @@ export const DevivaDrawShell = forwardRef<DevivaDrawHandle, DevivaDrawProps>(fun
   const collabFollow = collab.follow;
   const autoFollowMode = autoFollow ?? null;
   const [brokeFollow, setBrokeFollow] = useState(false);
+  const managedFollow = autoFollowMode === "locked" && lockedFollowPeerId !== undefined;
+  const pagesVersion = usePagesVersion(pageStore);
+  const managed = managedFollowState(lockedFollowPeerId ?? null, collab.peers, pageStore.getActivePageId());
+  const followViewport = managedFollow ? managed.viewport : collab.followedViewport;
+  // Camera subscriptions can fire before effects have replaced their callbacks after a prop change.
+  const followSourceRef = useRef({ managedFollow, lockedFollowPeerId, peers: collab.peers, followViewport });
+  followSourceRef.current = { managedFollow, lockedFollowPeerId, peers: collab.peers, followViewport };
   usePublishLocalViewport({ cameraStore, getViewportSize, publish: collab.setLocalViewport, active: collab.status === "connected" });
   const snapBackToFollowed = useCallback(() => {
-    const viewport = collab.followedViewport;
+    const source = followSourceRef.current;
+    const viewport = source.managedFollow
+      ? managedFollowState(source.lockedFollowPeerId ?? null, source.peers, pageStore.getActivePageId()).viewport
+      : source.followViewport;
     if (!viewport) return;
     const camera = viewportToCamera(viewport, getViewportSize());
     if (camera) cameraStore.setCamera(camera);
-  }, [cameraStore, collab.followedViewport, getViewportSize]);
+  }, [cameraStore, getViewportSize, pageStore]);
   const stopFollowing = useCallback(() => {
     // Locked viewers (a projector) cannot leave the teacher's camera.
     if (autoFollowMode === "locked") {
@@ -517,16 +529,27 @@ export const DevivaDrawShell = forwardRef<DevivaDrawHandle, DevivaDrawProps>(fun
     if (autoFollowMode === "sole-peer") setBrokeFollow(true);
     collabFollow(null);
   }, [autoFollowMode, collabFollow, snapBackToFollowed]);
-  useFollowPeerCamera({ cameraStore, getViewportSize, viewport: collab.followedViewport, onBreak: stopFollowing });
+  const canApplyFollowViewport = useCallback(() => !managedFollow ||
+    managedFollowState(lockedFollowPeerId ?? null, collab.peers, pageStore.getActivePageId()).viewport === followViewport,
+  [managedFollow, lockedFollowPeerId, collab.peers, pageStore, followViewport]);
+  useFollowPeerCamera({ cameraStore, getViewportSize, viewport: followViewport, onBreak: stopFollowing, canApply: canApplyFollowViewport });
   const peers = collab.peers;
   const followedPeerId = collab.followedPeerId;
   const localPageId = collab.localPageId;
   useEffect(() => {
+    if (managedFollow) {
+      if (followedPeerId !== null) collabFollow(null);
+      if (managed.pageId && pageStore.getSceneById(managed.pageId)) {
+        pageStore.saveCameraFor(pageStore.getActivePageId(), cameraStore.getCamera());
+        pageStore.setActivePage(managed.pageId);
+      }
+      return;
+    }
     if (autoFollowMode !== "sole-peer" && autoFollowMode !== "locked") return;
     if (autoFollowMode === "sole-peer" && brokeFollow) return;
     const target = soleFollowablePeerId(peers, localPageId);
     if (target && target !== followedPeerId) collabFollow(target);
-  }, [autoFollowMode, brokeFollow, peers, localPageId, followedPeerId, collabFollow]);
+  }, [autoFollowMode, brokeFollow, peers, localPageId, followedPeerId, collabFollow, managedFollow, managed.pageId, pageStore, cameraStore, pagesVersion]);
   const followedPeer = peers.find((peer) => peer.peerId === followedPeerId) ?? null;
   const resumeFollow = useCallback(() => {
     setBrokeFollow(false);
